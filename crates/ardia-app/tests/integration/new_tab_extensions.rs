@@ -434,6 +434,45 @@ fn a_direct_visit_to_the_override_address_shows_the_address() {
 }
 
 #[test]
+fn closing_the_last_regular_tab_opens_the_extensions_new_tab_page() {
+    let _scope = ardia_app::control_scope::ControlScope::isolated();
+    let h = Harness::ready(true, true);
+    let main = h.window();
+    let pinned = h.command_new_tab(&main);
+    h.app
+        .dispatch_action(Action::PinTabs {
+            tabs: vec![pinned.clone()],
+            pin: Some(ardia_state::model::TabPin::Row),
+        })
+        .expect("pin");
+    h.app
+        .dispatch_action(Action::CloseTabs {
+            tabs: vec![pinned.clone()],
+            last_closes_window: false,
+        })
+        .expect("unload the pin");
+    let regular = h.active(&main);
+    h.navigate(&regular, "https://a.example/");
+    let state = h.app.store().snapshot();
+    let replacement = h
+        .app
+        .dispatch_action(Action::CloseTabs {
+            last_closes_window: !state.leaves_empty_window(&regular),
+            tabs: vec![regular],
+        })
+        .expect("close the last regular tab")
+        .tab
+        .expect("a replacement tab");
+    assert_eq!(h.active(&main), replacement);
+    assert_ne!(replacement, pinned);
+    assert_eq!(h.url(&replacement), dial_page());
+    assert_eq!(
+        h.app.extension_new_tab_page(&main, &replacement),
+        Some(dial_page())
+    );
+}
+
+#[test]
 fn reset_pinned_tab_returns_to_the_extensions_own_new_tab_page() {
     let _scope = ardia_app::control_scope::ControlScope::isolated();
     let h = Harness::ready(true, true);
