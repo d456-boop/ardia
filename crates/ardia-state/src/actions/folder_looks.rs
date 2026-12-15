@@ -15,6 +15,23 @@ impl BrowserState {
         profile: &ProfileId,
         bookmark: &BookmarkId,
     ) -> BookmarkContainer {
+        self.resolve_bookmark_container(profile, bookmark, MAX_BOOKMARK_DEPTH)
+    }
+
+    pub fn own_bookmark_container(
+        &self,
+        profile: &ProfileId,
+        bookmark: &BookmarkId,
+    ) -> BookmarkContainer {
+        self.resolve_bookmark_container(profile, bookmark, 0)
+    }
+
+    fn resolve_bookmark_container(
+        &self,
+        profile: &ProfileId,
+        bookmark: &BookmarkId,
+        max_depth: usize,
+    ) -> BookmarkContainer {
         let Some(Value::Object(rows)) = self.persisted.extra.get(BOOKMARK_CONTAINERS) else {
             return BookmarkContainer::Default;
         };
@@ -22,7 +39,7 @@ impl BrowserState {
             return BookmarkContainer::Default;
         };
         let mut node = tree.get(bookmark.as_str());
-        for _ in 0..=MAX_BOOKMARK_DEPTH {
+        for depth in 0..=max_depth {
             let Some(current) = node else { break };
             if let Some(row) = rows.get(current.id().as_str())
                 && row.get("engine").and_then(Value::as_str) == Some(tree.engine_profile.as_str())
@@ -38,6 +55,9 @@ impl BrowserState {
                 } else {
                     BookmarkContainer::Missing(id)
                 };
+            }
+            if depth == max_depth {
+                break;
             }
             node = current.parent().and_then(|id| tree.get(id.as_str()));
         }
