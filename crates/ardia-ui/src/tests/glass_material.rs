@@ -5,7 +5,7 @@ use gpui::AppContext as _;
 use gpui::{TestAppContext, VisualTestContext};
 
 use super::support::MacGlass;
-use super::support::{Browser, FRAME};
+use super::support::{Browser, FRAME, SteppedClock};
 use crate::msg::Msg;
 
 const FRAMES: usize = 24;
@@ -37,6 +37,7 @@ fn capture(browser: &Browser, cx: &mut TestAppContext) -> Frame {
 }
 
 fn open_the_site_panel(cx: &mut TestAppContext, composites: bool) -> (Frame, Vec<Frame>) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     browser.new_tab(cx, "https://news.example/story");
     VisualTestContext::from_window(browser.handle.into(), cx).composite_mac_glass(composites);
@@ -59,7 +60,7 @@ fn open_the_site_panel(cx: &mut TestAppContext, composites: bool) -> (Frame, Vec
     let mut frames = Vec::with_capacity(FRAMES);
     for _ in 0..FRAMES {
         frames.push(capture(&browser, cx));
-        std::thread::sleep(FRAME);
+        crate::sidebar::motion_clock::advance(FRAME);
         cx.executor().advance_clock(FRAME);
         cx.run_until_parked();
     }
@@ -129,6 +130,7 @@ fn a_fading_panel_is_frost_where_the_window_cannot_composite_glass(cx: &mut Test
 
 #[gpui::test]
 fn an_open_glass_panel_casts_a_soft_shadow_around_its_glass(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     browser.new_tab(cx, "https://news.example/story");
     VisualTestContext::from_window(browser.handle.into(), cx).composite_mac_glass(true);
@@ -149,7 +151,7 @@ fn an_open_glass_panel_casts_a_soft_shadow_around_its_glass(cx: &mut TestAppCont
         })
         .expect("the window is open");
     for _ in 0..FRAMES {
-        std::thread::sleep(FRAME);
+        crate::sidebar::motion_clock::advance(FRAME);
         cx.executor().advance_clock(FRAME);
         cx.run_until_parked();
     }
@@ -227,6 +229,7 @@ fn pinned_tiles(cx: &mut TestAppContext, count: usize) -> Browser {
 
 #[gpui::test]
 fn pinned_tiles_are_one_native_glass_group_at_the_old_apps_strength(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let browser = pinned_tiles(cx, 4);
     let profile = browser
         .state()
@@ -289,6 +292,7 @@ fn pinned_tiles_are_one_native_glass_group_at_the_old_apps_strength(cx: &mut Tes
 fn sliding_profiles_keep_distinct_glass_groups_and_stationary_viewport_clips(
     cx: &mut TestAppContext,
 ) {
+    let _clock = SteppedClock::start();
     let browser = pinned_tiles(cx, 1);
     let home = browser
         .state()

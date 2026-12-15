@@ -440,6 +440,7 @@ fn an_empty_window_floats_the_hidden_sidebar_out_and_holds_it(cx: &mut TestAppCo
 
 #[gpui::test]
 fn the_revealed_sidebar_sits_above_an_open_peek(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     let other = browser.active();
     let front = browser.new_tab(cx, "https://under-peek.test/");
@@ -705,6 +706,7 @@ fn peek_pages_before_and_beside_the_floating_sidebar(
 fn the_floating_sidebar_leaves_a_peek_page_and_the_page_it_replaces_where_they_were(
     cx: &mut TestAppContext,
 ) {
+    let _clock = SteppedClock::start();
     for side in ["left", "right"] {
         let (before, beside) = peek_pages_before_and_beside_the_floating_sidebar(cx, side);
         assert!(

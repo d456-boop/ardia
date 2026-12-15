@@ -1,7 +1,7 @@
 use ardia_state::{Action, GroupId, TabId};
 use gpui::{Modifiers, MouseButton, Pixels, Point, TestAppContext, VisualTestContext, point, px};
 
-use super::support::Browser;
+use super::support::{Browser, SteppedClock};
 
 fn row(tab: &TabId) -> &'static str {
     Box::leak(format!("tab-row:{tab}").into_boxed_str())
@@ -40,6 +40,7 @@ fn click(visual: &mut VisualTestContext, tab: &TabId, mods: Modifiers) {
 
 #[gpui::test]
 fn grouping_rows_picked_across_a_nested_group_nests_the_new_group(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     let a = browser.new_tab(cx, "https://a.test/");
     let b = browser.new_tab(cx, "https://b.test/");
@@ -82,7 +83,7 @@ fn fold(browser: &Browser, cx: &mut TestAppContext, group: &GroupId, collapsed: 
     );
     browser.redraw(cx);
     browser.settle_rows(cx);
-    std::thread::sleep(std::time::Duration::from_millis(
+    crate::sidebar::motion_clock::advance(std::time::Duration::from_millis(
         crate::sidebar::list_motion::SLIDE_MS + 60,
     ));
     browser.redraw(cx);
@@ -121,6 +122,7 @@ fn nested_world(cx: &mut TestAppContext) -> (Browser, Vec<TabId>, GroupId, Group
 
 #[gpui::test]
 fn folding_a_parent_keeps_the_child_group_holding_the_open_tab(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let (browser, t, work, inner) = nested_world(cx);
     browser.act(cx, Action::ActivateTab { tab: t[1].clone() });
     browser.redraw(cx);
@@ -146,6 +148,7 @@ fn folding_a_parent_keeps_the_child_group_holding_the_open_tab(cx: &mut TestAppC
 
 #[gpui::test]
 fn a_loose_tab_dropped_between_a_nested_groups_rows_joins_it(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let (browser, t, work, inner) = nested_world(cx);
     let a = browser.bounds(cx, row(&t[0])).expect("row a");
     let b = browser.bounds(cx, row(&t[1])).expect("row b");
@@ -172,6 +175,7 @@ fn a_loose_tab_dropped_between_a_nested_groups_rows_joins_it(cx: &mut TestAppCon
 
 #[gpui::test]
 fn a_nested_header_dragged_below_the_list_leaves_its_parent(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let (browser, t, work, inner) = nested_world(cx);
     let a = browser.bounds(cx, row(&t[0])).expect("row a");
     let last = browser.bounds(cx, row(&t[4])).expect("the last row");
@@ -191,6 +195,7 @@ fn a_nested_header_dragged_below_the_list_leaves_its_parent(cx: &mut TestAppCont
 fn between_a_nested_groups_tail_and_a_loose_row_a_tab_can_land_in_the_parent(
     cx: &mut TestAppContext,
 ) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     let t: Vec<TabId> = (0..5)
         .map(|i| browser.new_tab(cx, &format!("https://l{i}.test/")))
@@ -228,6 +233,7 @@ fn between_a_nested_groups_tail_and_a_loose_row_a_tab_can_land_in_the_parent(
 fn under_a_folded_nested_group_that_ends_the_list_a_tab_can_land_in_the_parent(
     cx: &mut TestAppContext,
 ) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     let t: Vec<TabId> = (0..4)
         .map(|i| browser.new_tab(cx, &format!("https://f{i}.test/")))

@@ -1,6 +1,6 @@
 use std::ops::Deref;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use ardia_state::actions::PageUpdate;
 use ardia_state::model::{Orientation, TabPin};
@@ -14,10 +14,12 @@ use gpui::{
 };
 use serde_json::{Value, json};
 
-use super::support::{Browser, release};
+use super::support::{Browser, SteppedClock, release};
 use crate::mock::HostCall;
 use crate::msg::Msg;
-use crate::sidebar::{dock_drag, drag, drag_motion, hover_card, pager, strip_hover, strip_layout};
+use crate::sidebar::{
+    dock_drag, drag, drag_motion, hover_card, motion_clock, pager, strip_hover, strip_layout,
+};
 use crate::window::hover_hold;
 
 fn sel(prefix: &str, tab: &TabId) -> &'static str {
@@ -237,7 +239,7 @@ fn drag_to(v: &mut VisualTestContext, at: Point<Pixels>, steps: usize) {
 
 fn rest_on(v: &mut VisualTestContext, at: Point<Pixels>) {
     drag_to(v, at, 2);
-    std::thread::sleep(Duration::from_millis(drag::SPLIT_HOLD_MS + 40));
+    motion_clock::advance(Duration::from_millis(drag::SPLIT_HOLD_MS + 40));
     mv(v, at + point(px(1.), px(0.)), Some(MouseButton::Left));
 }
 
@@ -279,7 +281,7 @@ fn empty_new_tab(b: &H, cx: &mut TestAppContext) -> TabId {
 }
 
 fn wait_landing(b: &H, cx: &mut TestAppContext) {
-    std::thread::sleep(Duration::from_millis(250));
+    motion_clock::advance(Duration::from_millis(250));
     b.redraw(cx);
     b.settle_rows(cx);
 }
@@ -312,6 +314,7 @@ fn swipe_event(at: Point<Pixels>, dx: f32, phase: ScrollPhase) -> ScrollEvent {
 
 #[gpui::test]
 fn row_close_button_and_double_click_rename(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let (b, [tab]) = H::open_tabs(cx, ["https://example.org/"]);
     b.settle_rows(cx);
     let row = b.row(cx, &tab);
@@ -386,7 +389,7 @@ fn the_hover_card_wears_the_sidebar_backdrop(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn row_drag_cancels_with_escape_or_reorders_on_release(cx: &mut TestAppContext) {
-    let _clock = super::support::SteppedClock::start();
+    let _clock = SteppedClock::start();
     let (b, [a, mid, c]) = H::open_hosts(cx, ["a", "b", "c"]);
     b.settle_rows(cx);
     let (from, onto) = (b.row(cx, &a), b.row(cx, &c));
@@ -439,6 +442,7 @@ fn tile_letters_save_cleaned_from_sidebar_and_top_strip(cx: &mut TestAppContext)
 
 #[gpui::test]
 fn retired_image_evicts_only_its_tile_and_keeps_panes_and_parts(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     use gpui::{AppContext, Styled};
 
     for horizontal in [false, true] {
@@ -548,6 +552,7 @@ fn colourful_tile_asks_for_backdrop_and_retired_backdrop_leaves_atlas(cx: &mut T
 
 #[gpui::test]
 fn peek_badge_row_icon_insets_and_tile_icon_rounding(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let b = H::open(cx);
     let source = b.active();
     let mark = sel("peek-mark", &source);
@@ -590,6 +595,7 @@ fn peek_badge_row_icon_insets_and_tile_icon_rounding(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_profile_swipe_that_ends_over_the_page_still_settles_on_a_page(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let b = H::open(cx);
     b.act(
         cx,
@@ -617,11 +623,7 @@ fn a_profile_swipe_that_ends_over_the_page_still_settles_on_a_page(cx: &mut Test
     v.simulate_event(swipe_event(over_page, 0.0, ScrollPhase::Ended));
     v.run_until_parked();
     assert!(!pager::with_pager(&window, |p| p.engaged()));
-    let deadline = Instant::now() + Duration::from_secs(3);
-    while pager::paging(&window) && Instant::now() < deadline {
-        std::thread::sleep(Duration::from_millis(8));
-        b.redraw(cx);
-    }
+    b.settle_rows(cx);
     assert!(!pager::paging(&window));
     let state = b.state();
     let active = &state.window(b.window.as_str()).expect("window").profile_id;
@@ -631,7 +633,7 @@ fn a_profile_swipe_that_ends_over_the_page_still_settles_on_a_page(cx: &mut Test
         .position(|p| p == active)
         .expect("profile");
     assert_eq!(
-        pager::with_pager(&window, |p| p.position(Instant::now())),
+        pager::with_pager(&window, |p| p.position(motion_clock::now())),
         index as f32
     );
 }
@@ -700,6 +702,7 @@ fn single_move_onto_the_page_splits_from_sidebar_and_tab_strip(cx: &mut TestAppC
 
 #[gpui::test]
 fn sidebar_field_load_fill_and_drop_pinning_zones(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let b = H::open(cx);
     b.set1(cx, "addressBar", "sidebar");
     let tab = b.new_tab(cx, "https://slow.test/");
@@ -738,6 +741,7 @@ fn sidebar_field_load_fill_and_drop_pinning_zones(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn glow_room_above_docked_tile_and_dragging_tile_into_list_unpins_it(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let b = H::open(cx);
     let tab = b.one_docked_tile(cx);
     let other = b.new_tab(cx, "https://b.test/");
@@ -756,6 +760,7 @@ fn glow_room_above_docked_tile_and_dragging_tile_into_list_unpins_it(cx: &mut Te
 
 #[gpui::test]
 fn dock_cell_drag_reorders_and_ticks_haptics(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let (b, [a, mid, c]) = open_three_tiles(cx, true);
     let pitch = px(dock_drag::DOCK_PITCH);
     assert_eq!(b.dock_ids(), vec![a.clone(), mid.clone(), c.clone()]);
@@ -771,7 +776,7 @@ fn dock_cell_drag_reorders_and_ticks_haptics(cx: &mut TestAppContext) {
     assert!(dock_drag::active(&window));
     let past = first + point(pitch * 2.0, px(0.));
     mv(&mut v, past, Some(MouseButton::Left));
-    let _ = dock_drag::cell_offset(&window, 1, &mid, Instant::now());
+    let _ = dock_drag::cell_offset(&window, 1, &mid, motion_clock::now());
     assert!(dock_drag::active(&window));
     release(&mut v, past);
     let tiles: Vec<TabId> = b
@@ -919,6 +924,7 @@ fn strip_hover_card_follows_setting_timing_switching_and_press(cx: &mut TestAppC
 
 #[gpui::test]
 fn open_popover_or_sliding_sidebar_holds_hover_cards_back(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let (b, a, _) = strip_with_two_tabs(cx);
     let window = b.window.as_str().to_owned();
     let set_pop = |cx: &mut TestAppContext, popover: Option<Popover>| {
@@ -948,7 +954,7 @@ fn open_popover_or_sliding_sidebar_holds_hover_cards_back(cx: &mut TestAppContex
     let (b, [first, second]) = H::open_tabs(cx, ["https://example.org/", "https://example.net/"]);
     let (row, other) = (b.row(cx, &first), b.row(cx, &second));
     let window = b.window.as_str().to_owned();
-    hover_hold::note_peek_arrived(&window, Instant::now());
+    hover_hold::note_peek_arrived(&window, motion_clock::now());
     let mut v = b.visual(cx);
     hover_wait(&mut v, row.center(), 2., 1200);
     assert!(v.debug_bounds("tab-hover-card").is_none());
@@ -956,7 +962,7 @@ fn open_popover_or_sliding_sidebar_holds_hover_cards_back(cx: &mut TestAppContex
         crate::window::motion::Motion::rest(1.0),
         crate::window::motion::Motion::rest(0.0),
     );
-    hover_hold::note_slides(&window, &rest, &gone, Instant::now());
+    hover_hold::note_slides(&window, &rest, &gone, motion_clock::now());
     hover_wait(&mut v, other.center(), 2., 1200);
     assert!(v.debug_bounds("tab-hover-card").is_some());
 }
@@ -989,6 +995,7 @@ fn selected_rows_drag_together_and_plain_click_clears_selection(cx: &mut TestApp
 
 #[gpui::test]
 fn dropping_tabs_just_below_the_docked_tile_pins_them(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let b = H::open(cx);
     let tile = b.one_docked_tile(cx);
     let (above, tab, below) = (
@@ -1030,6 +1037,7 @@ fn dropping_tabs_just_below_the_docked_tile_pins_them(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_drop_that_changes_nothing_shows_the_row_once_the_ghost_lands(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let (b, [first, second]) = H::open_hosts(cx, ["a", "b"]);
     b.settle_rows(cx);
     let before = b.order();
@@ -1052,6 +1060,7 @@ fn a_drop_that_changes_nothing_shows_the_row_once_the_ghost_lands(cx: &mut TestA
 
 #[gpui::test]
 fn split_row_drags_move_pin_and_group_both_panes(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let (b, [a, mid, c, d]) = H::open_hosts(cx, ["a", "b", "c", "d"]);
     let row = b.split_of(cx, &[&a, &mid]);
     let (from, onto) = (b.rect(cx, row), b.row(cx, &d));
@@ -1109,6 +1118,7 @@ fn split_row_drags_move_pin_and_group_both_panes(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn resting_a_tab_on_a_split_row_adds_until_full_then_shows_limit_toast(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let (b, [a, mid, c]) = H::open_hosts(cx, ["a", "b", "c"]);
     b.hold_makes(cx, "split");
     let row = b.split_of(cx, &[&a, &mid]);
@@ -1156,6 +1166,7 @@ fn resting_a_tab_on_a_split_row_adds_until_full_then_shows_limit_toast(cx: &mut 
 
 #[gpui::test]
 fn pinned_tiles_are_painted_with_continuous_corners(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     let tab = browser.new_tab(cx, "https://example.org/");
     browser.act(

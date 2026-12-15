@@ -3,7 +3,7 @@ use ardia_state::{Action, GroupId, TabId};
 use ardia_theme::layout::sidebar;
 use gpui::{Modifiers, MouseButton, Pixels, Point, TestAppContext, VisualTestContext, point, px};
 
-use super::support::{Browser, creep, order, pin_of, release, tab_row};
+use super::support::{Browser, SteppedClock, creep, order, pin_of, release, tab_row};
 use crate::sidebar::drag::{DropSpot, with_drag};
 
 fn at(order: &[TabId], tab: &TabId) -> usize {
@@ -125,7 +125,7 @@ fn drag_to_drawn_header_bottom(
     for _ in 0..6 {
         visual.simulate_mouse_move(near, MouseButton::Left, Modifiers::none());
         visual.run_until_parked();
-        std::thread::sleep(std::time::Duration::from_millis(16));
+        crate::sidebar::motion_clock::advance(std::time::Duration::from_millis(16));
     }
     let drawn = visual
         .debug_bounds("group-header")
@@ -147,6 +147,7 @@ fn drag_to_drawn_header_bottom(
 fn dragging_a_bottom_pinned_folder_above_a_collapsed_pinned_folder_keeps_it_pinned_at_top(
     cx: &mut TestAppContext,
 ) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     let t: Vec<TabId> = (0..6)
         .map(|i| browser.new_tab(cx, &format!("https://pf{i}.test/")))
@@ -176,6 +177,7 @@ fn dragging_a_bottom_pinned_folder_above_a_collapsed_pinned_folder_keeps_it_pinn
 fn dragging_an_expanded_bottom_pinned_folder_above_a_collapsed_pinned_folder_keeps_it_pinned(
     cx: &mut TestAppContext,
 ) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     let t: Vec<TabId> = (0..6)
         .map(|i| browser.new_tab(cx, &format!("https://epf{i}.test/")))
@@ -205,6 +207,7 @@ fn dragging_an_expanded_bottom_pinned_folder_above_a_collapsed_pinned_folder_kee
 fn dragging_a_pinned_folder_between_two_collapsed_pinned_folders_reorders_without_unpinning(
     cx: &mut TestAppContext,
 ) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     let t: Vec<TabId> = (0..8)
         .map(|i| browser.new_tab(cx, &format!("https://mid{i}.test/")))
@@ -249,6 +252,7 @@ fn dragging_a_pinned_folder_between_two_collapsed_pinned_folders_reorders_withou
 fn dragging_a_bottom_pinned_folder_above_a_pinned_tab_keeps_it_pinned_first(
     cx: &mut TestAppContext,
 ) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     let t: Vec<TabId> = (0..5)
         .map(|i| browser.new_tab(cx, &format!("https://pt{i}.test/")))
@@ -284,6 +288,7 @@ fn dragging_a_bottom_pinned_folder_above_a_pinned_tab_keeps_it_pinned_first(
 
 #[gpui::test]
 fn dragging_a_pinned_tab_between_collapsed_pinned_folders_keeps_it_pinned(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     let t: Vec<TabId> = (0..7)
         .map(|i| browser.new_tab(cx, &format!("https://tab{i}.test/")))
@@ -320,6 +325,7 @@ fn dragging_a_pinned_tab_between_collapsed_pinned_folders_keeps_it_pinned(cx: &m
 fn dragging_an_unpinned_tab_above_a_collapsed_pinned_folder_pins_it_before_the_folder(
     cx: &mut TestAppContext,
 ) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     let t: Vec<TabId> = (0..5)
         .map(|i| browser.new_tab(cx, &format!("https://up{i}.test/")))
@@ -348,6 +354,7 @@ fn dragging_an_unpinned_tab_above_a_collapsed_pinned_folder_pins_it_before_the_f
 fn dragging_a_nested_pinned_folder_above_a_collapsed_sibling_keeps_it_pinned_in_parent(
     cx: &mut TestAppContext,
 ) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     let t: Vec<TabId> = (0..7)
         .map(|i| browser.new_tab(cx, &format!("https://nest{i}.test/")))
@@ -399,6 +406,7 @@ fn dragging_a_nested_pinned_folder_above_a_collapsed_sibling_keeps_it_pinned_in_
 fn dragging_a_pinned_split_row_above_a_collapsed_pinned_folder_keeps_it_pinned(
     cx: &mut TestAppContext,
 ) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     let t: Vec<TabId> = (0..6)
         .map(|i| browser.new_tab(cx, &format!("https://sp{i}.test/")))
@@ -458,6 +466,7 @@ fn dragging_a_pinned_split_row_above_a_collapsed_pinned_folder_keeps_it_pinned(
 fn dragging_a_folder_into_and_out_of_the_pinned_section_across_collapsed_folders_works(
     cx: &mut TestAppContext,
 ) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     let t: Vec<TabId> = (0..8)
         .map(|i| browser.new_tab(cx, &format!("https://io{i}.test/")))
@@ -524,6 +533,7 @@ fn make_tile_folder(browser: &Browser, cx: &mut TestAppContext, urls: &[&str]) -
 fn dragging_a_tile_folder_above_a_collapsed_unpinned_folder_leaves_its_tabs_outside(
     cx: &mut TestAppContext,
 ) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     let initial = browser.active();
     let members = make_tile_folder(&browser, cx, &["https://tf0.test/", "https://tf1.test/"]);
@@ -576,6 +586,7 @@ fn dragging_a_tile_folder_above_a_collapsed_unpinned_folder_leaves_its_tabs_outs
 fn dragging_a_tile_folder_above_a_nested_collapsed_folder_places_its_tabs_in_the_parent(
     cx: &mut TestAppContext,
 ) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     let members = make_tile_folder(&browser, cx, &["https://ntf0.test/", "https://ntf1.test/"]);
     let t: Vec<TabId> = (0..5)
@@ -628,6 +639,7 @@ fn dragging_a_tile_folder_above_a_nested_collapsed_folder_places_its_tabs_in_the
 fn dragging_a_bottom_pinned_folder_to_top_edge_of_expanded_pinned_folder_reorders_above_it(
     cx: &mut TestAppContext,
 ) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     let t: Vec<TabId> = (0..6)
         .map(|i| browser.new_tab(cx, &format!("https://exp{i}.test/")))
@@ -660,6 +672,7 @@ fn dragging_a_bottom_pinned_folder_to_top_edge_of_expanded_pinned_folder_reorder
 fn dragging_a_collapsed_pinned_folder_onto_expanded_folder_top_reorders_and_center_nests(
     cx: &mut TestAppContext,
 ) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     let t: Vec<TabId> = (0..6)
         .map(|i| browser.new_tab(cx, &format!("https://expc{i}.test/")))
@@ -701,6 +714,7 @@ fn dragging_a_collapsed_pinned_folder_onto_expanded_folder_top_reorders_and_cent
 fn dragging_an_unpinned_split_row_beside_a_collapsed_unpinned_folder_keeps_the_split_outside(
     cx: &mut TestAppContext,
 ) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     let t: Vec<TabId> = (0..6)
         .map(|i| browser.new_tab(cx, &format!("https://usp{i}.test/")))
@@ -792,6 +806,7 @@ fn dragging_an_unpinned_split_row_beside_a_collapsed_unpinned_folder_keeps_the_s
 fn dragging_a_tile_folder_to_lower_edge_of_collapsed_folder_with_active_tab_keeps_it_outside(
     cx: &mut TestAppContext,
 ) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     let initial = browser.active();
     let members = make_tile_folder(
@@ -881,6 +896,7 @@ fn dragging_a_tile_folder_to_lower_edge_of_collapsed_folder_with_active_tab_keep
 fn dragging_first_nested_folder_to_expanded_parent_top_edge_places_it_above_parent(
     cx: &mut TestAppContext,
 ) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     let t: Vec<TabId> = (0..5)
         .map(|i| browser.new_tab(cx, &format!("https://fnf{i}.test/")))
@@ -926,6 +942,7 @@ fn dragging_first_nested_folder_to_expanded_parent_top_edge_places_it_above_pare
 fn dragging_first_split_in_expanded_folder_to_folder_top_edge_places_it_above_folder(
     cx: &mut TestAppContext,
 ) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     let t: Vec<TabId> = (0..5)
         .map(|i| browser.new_tab(cx, &format!("https://fsp{i}.test/")))

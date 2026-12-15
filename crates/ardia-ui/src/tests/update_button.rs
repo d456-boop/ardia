@@ -104,7 +104,6 @@ fn settled(browser: &Browser, cx: &mut TestAppContext) -> Option<Bounds<Pixels>>
     let mut last = None;
     for _ in 0..90 {
         crate::sidebar::motion_clock::advance(frame);
-        std::thread::sleep(frame);
         cx.executor().advance_clock(frame);
         browser.redraw(cx);
         let now = browser.bounds(cx, "update-button");
@@ -370,6 +369,7 @@ fn the_update_button_runs_field_load_fill_and_sweeps_cleanly_into_ready(cx: &mut
 
 #[gpui::test]
 fn the_update_button_fits_every_layout(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     browser.host.set_pending_update(ready());
     for downloads in [false, true] {
@@ -412,6 +412,7 @@ fn the_update_button_fits_every_layout(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn the_update_button_stays_in_a_narrow_window(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     browser.host.set_pending_update(ready());
     with_download(&browser, cx);
@@ -427,6 +428,7 @@ fn the_update_button_stays_in_a_narrow_window(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn the_update_button_shares_a_narrow_sidebar_with_downloads(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     browser.host.set_pending_update(ready());
     with_download(&browser, cx);

@@ -5,7 +5,7 @@ use gpui::{
 };
 
 use super::support::{
-    Browser, creep, order, release, tab_row as row, tab_row_selector as selector,
+    Browser, SteppedClock, creep, order, release, tab_row as row, tab_row_selector as selector,
 };
 use super::usage_sharing::sharing_on;
 use crate::sidebar::drag::{DropSpot, PIN_ZONE_HYSTERESIS, with_drag};
@@ -140,6 +140,7 @@ fn assert_pinned_row_after_group(world: &World, tab: &TabId, aimed: &Option<Drop
 fn a_row_dragged_up_under_the_last_pinned_group_becomes_a_pinned_row_after_it(
     cx: &mut TestAppContext,
 ) {
+    let _clock = SteppedClock::start();
     let world = World::new(cx, false);
     let (browser, t) = (&world.browser, &world.t);
     let last = row(browser, cx, &t[2]);
@@ -162,6 +163,7 @@ fn a_row_dragged_up_under_the_last_pinned_group_becomes_a_pinned_row_after_it(
 fn a_member_dragged_down_into_the_space_under_its_pinned_group_leaves_it_as_a_pinned_row(
     cx: &mut TestAppContext,
 ) {
+    let _clock = SteppedClock::start();
     let world = World::new(cx, false);
     let (browser, t) = (&world.browser, &world.t);
     let list_top = world.list_top(cx, &[]);
@@ -190,6 +192,7 @@ fn drop_from_above(
 
 #[gpui::test]
 fn a_pinned_row_above_the_group_let_go_over_its_last_row_still_joins_it(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let (world, aimed) = drop_from_above(cx, |last| last.top() + px(3.));
     let t = &world.t;
     assert_eq!(aimed, Some(DropSpot::BeforeRow(t[2].clone())));
@@ -203,6 +206,7 @@ fn a_pinned_row_above_the_group_let_go_over_its_last_row_still_joins_it(cx: &mut
 fn a_pinned_row_above_the_group_let_go_past_its_last_row_still_lands_after_it(
     cx: &mut TestAppContext,
 ) {
+    let _clock = SteppedClock::start();
     let (world, aimed) = drop_from_above(cx, |last| last.bottom() - px(3.));
     assert_eq!(aimed, Some(DropSpot::PinnedEnd));
     assert_pinned_row_after_group(&world, &world.t[0], &aimed);
@@ -210,6 +214,7 @@ fn a_pinned_row_above_the_group_let_go_past_its_last_row_still_lands_after_it(
 
 #[gpui::test]
 fn a_one_point_jitter_at_the_boundary_under_a_pinned_group_keeps_the_slot(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let world = World::new(cx, false);
     let (browser, t) = (&world.browser, &world.t);
     let last = row(browser, cx, &t[2]);
@@ -245,6 +250,7 @@ fn a_one_point_jitter_at_the_boundary_under_a_pinned_group_keeps_the_slot(cx: &m
 
 #[gpui::test]
 fn only_a_drop_up_from_the_list_under_a_pinned_group_is_counted_as_one(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let sharing = sharing_on("under-pinned-group");
     let world = World::new(cx, true);
     let (browser, t) = (&world.browser, &world.t);
@@ -332,6 +338,7 @@ fn drag_from(
 
 #[gpui::test]
 fn a_pinned_group_dragged_down_into_a_list_group_nests_between_its_rows(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     let t: Vec<TabId> = (0..6)
         .map(|i| browser.new_tab(cx, &format!("https://g{i}.test/")))
@@ -363,6 +370,7 @@ fn a_pinned_group_dragged_down_into_a_list_group_nests_between_its_rows(cx: &mut
 fn a_pinned_row_from_above_let_go_inside_the_old_tail_lands_after_the_group(
     cx: &mut TestAppContext,
 ) {
+    let _clock = SteppedClock::start();
     let world = World::new(cx, true);
     let (browser, t) = (&world.browser, &world.t);
     let last = row(browser, cx, &t[2]);
@@ -391,6 +399,7 @@ fn a_pinned_row_from_above_let_go_inside_the_old_tail_lands_after_the_group(
 fn a_list_group_dragged_up_under_the_last_pinned_group_lands_pinned_after_it(
     cx: &mut TestAppContext,
 ) {
+    let _clock = SteppedClock::start();
     let world = World::new(cx, false);
     let (browser, t) = (&world.browser, &world.t);
     let listed = group_of(browser, cx, &[&t[3], &t[4]], false);
@@ -433,13 +442,11 @@ fn lands_where_it_settles(
     let under = under + point(px(0.), px(0.5));
     to(&mut visual, under);
     assert_eq!(spot(browser), Some(aimed));
-    crate::sidebar::motion_clock::step_by_hand();
     release(&mut visual, under);
     browser.redraw(cx);
     browser.redraw(cx);
     let target = crate::sidebar::drag_motion::landing_target(browser.window.as_str());
     let end_while_landing = browser.bounds(cx, "new-tab-row");
-    crate::sidebar::motion_clock::run_freely();
     let target = target.expect("the ghost is still landing");
     browser.settle_rows(cx);
     assert_eq!(
@@ -460,6 +467,7 @@ fn lands_where_it_settles(
 
 #[gpui::test]
 fn a_row_let_go_under_the_last_pinned_group_lands_its_ghost_on_the_row(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let world = World::new(cx, false);
     let (browser, t) = (&world.browser, &world.t);
     let from = row(browser, cx, &t[4]).center();
@@ -471,6 +479,7 @@ fn a_row_let_go_under_the_last_pinned_group_lands_its_ghost_on_the_row(cx: &mut 
 fn the_only_member_let_go_under_its_pinned_group_lands_its_ghost_on_the_row(
     cx: &mut TestAppContext,
 ) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     let t: Vec<TabId> = (0..4)
         .map(|i| browser.new_tab(cx, &format!("https://m{i}.test/")))
@@ -486,6 +495,7 @@ fn the_only_member_let_go_under_its_pinned_group_lands_its_ghost_on_the_row(
 fn a_list_group_let_go_under_the_last_pinned_group_lands_its_ghost_on_the_group(
     cx: &mut TestAppContext,
 ) {
+    let _clock = SteppedClock::start();
     let world = World::new(cx, false);
     let (browser, t) = (&world.browser, &world.t);
     let moved = group_of(browser, cx, &[&t[3], &t[4]], false);
@@ -499,6 +509,7 @@ fn a_list_group_let_go_under_the_last_pinned_group_lands_its_ghost_on_the_group(
 fn the_only_group_let_go_in_the_empty_pinned_section_lands_its_ghost_on_the_group(
     cx: &mut TestAppContext,
 ) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     browser.new_tab(cx, "https://e0.test/");
     browser.settle_rows(cx);
@@ -514,6 +525,7 @@ fn the_only_group_let_go_in_the_empty_pinned_section_lands_its_ghost_on_the_grou
 fn a_row_let_go_under_a_list_groups_last_row_lands_its_ghost_where_it_joins(
     cx: &mut TestAppContext,
 ) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     let t: Vec<TabId> = (0..4)
         .map(|i| browser.new_tab(cx, &format!("https://j{i}.test/")))
@@ -538,6 +550,7 @@ fn a_row_let_go_under_a_list_groups_last_row_lands_its_ghost_where_it_joins(
 fn the_only_member_let_go_under_its_group_while_a_list_gap_closes_lands_on_the_row(
     cx: &mut TestAppContext,
 ) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     let t: Vec<TabId> = (0..4)
         .map(|i| browser.new_tab(cx, &format!("https://c{i}.test/")))
@@ -560,6 +573,7 @@ fn the_only_member_let_go_under_its_group_while_a_list_gap_closes_lands_on_the_r
 
 #[gpui::test]
 fn a_pinned_group_dragged_under_the_tab_list_leaves_the_pinned_rows(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     let t: Vec<TabId> = (0..2)
         .map(|i| browser.new_tab(cx, &format!("https://p{i}.test/")))
@@ -597,11 +611,7 @@ fn a_pinned_group_dragged_under_the_tab_list_leaves_the_pinned_rows(cx: &mut Tes
 fn let_the_room_open(browser: &Browser, cx: &mut TestAppContext) {
     let frame = std::time::Duration::from_millis(16);
     for _ in 0..90 {
-        if crate::sidebar::motion_clock::stepped() {
-            crate::sidebar::motion_clock::advance(frame);
-        } else {
-            std::thread::sleep(frame);
-        }
+        crate::sidebar::motion_clock::advance(frame);
         browser
             .handle
             .update(cx, |_, window, _| window.refresh())
@@ -613,6 +623,7 @@ fn let_the_room_open(browser: &Browser, cx: &mut TestAppContext) {
 fn the_pinned_end_gap_opens_above_a_trailing_live_folder_where_the_tab_lands(
     cx: &mut TestAppContext,
 ) {
+    let _clock = SteppedClock::start();
     use crate::sidebar::live_folders::rows::fixtures::{folder, pr};
     use crate::sidebar::live_folders::rows::{FetchState, FolderData, FolderKind, Section, Status};
     let browser = Browser::open(cx);

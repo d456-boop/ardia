@@ -2,7 +2,7 @@ use ardia_state::{Action, PageUpdate, TabId};
 use gpui::{Focusable as _, TestAppContext, VisualTestContext};
 
 use super::support::{
-    Browser, advance_frames as frames, outlast_page_focus_wait, page_holds_focus,
+    Browser, SteppedClock, advance_frames as frames, outlast_page_focus_wait, page_holds_focus,
 };
 
 fn shown_page(cx: &mut TestAppContext) -> (Browser, TabId) {
@@ -82,6 +82,7 @@ fn window_full(browser: &Browser, cx: &mut TestAppContext) -> bool {
 
 #[gpui::test]
 fn a_press_on_empty_sidebar_space_leaves_keyboard_focus_on_the_page(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let (browser, tab) = shown_page(cx);
     press_empty_sidebar(&browser, cx);
     frames(&browser, cx, 4);
@@ -93,6 +94,7 @@ fn a_press_on_empty_sidebar_space_leaves_keyboard_focus_on_the_page(cx: &mut Tes
 
 #[gpui::test]
 fn the_page_keeps_focus_while_a_press_on_empty_sidebar_space_is_held(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let (browser, tab) = shown_page(cx);
     let at = empty_sidebar(&browser, cx);
     let mut visual = VisualTestContext::from_window(browser.handle.into(), cx);
@@ -107,6 +109,7 @@ fn the_page_keeps_focus_while_a_press_on_empty_sidebar_space_is_held(cx: &mut Te
 
 #[gpui::test]
 fn the_page_keeps_focus_through_a_sidebar_menu(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let (browser, tab) = shown_page(cx);
     let at = empty_sidebar(&browser, cx);
     press(&browser, cx, at, gpui::MouseButton::Right);
@@ -120,6 +123,7 @@ fn the_page_keeps_focus_through_a_sidebar_menu(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_press_on_chrome_leaves_a_focused_field_alone(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let (browser, _) = shown_page(cx);
     let find = browser
         .handle
@@ -142,6 +146,7 @@ fn a_press_on_chrome_leaves_a_focused_field_alone(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn page_full_screen_after_a_sidebar_press_takes_the_window(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let (browser, tab) = shown_page(cx);
     press_empty_sidebar(&browser, cx);
     frames(&browser, cx, 4);
@@ -157,6 +162,7 @@ fn page_full_screen_after_a_sidebar_press_takes_the_window(cx: &mut TestAppConte
 
 #[gpui::test]
 fn focus_that_lands_on_the_window_goes_back_to_the_page(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let (browser, tab) = shown_page(cx);
     browser
         .handle
@@ -171,6 +177,7 @@ fn focus_that_lands_on_the_window_goes_back_to_the_page(cx: &mut TestAppContext)
 
 #[gpui::test]
 fn escape_returns_focus_to_the_page(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let (browser, tab) = shown_page(cx);
     browser
         .handle
@@ -250,6 +257,7 @@ fn the_bookmarks_bar_stays_in_window_full_screen_and_hides_for_a_full_screen_pag
 
 #[gpui::test]
 fn closing_a_peek_gives_its_source_page_the_keyboard_back(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let (browser, tab) = shown_page(cx);
     browser.act(
         cx,

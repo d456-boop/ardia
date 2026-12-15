@@ -4,8 +4,8 @@ use ardia_state::{Action, TabId};
 use gpui::{Focusable as _, Modifiers, MouseButton, TestAppContext, VisualTestContext, point, px};
 
 use super::support::{
-    Browser, CLICK_REACH, FRAME, dot_selector, outlast_page_focus_wait, page_holds_focus,
-    row_selector, sleep_frames as frames,
+    Browser, CLICK_REACH, FRAME, SteppedClock, dot_selector, outlast_page_focus_wait,
+    page_holds_focus, row_selector, sleep_frames as frames,
 };
 use crate::window::browser_window::PAGE_FOCUS_RETRY;
 
@@ -65,6 +65,7 @@ fn press(
 
 #[gpui::test]
 fn a_press_on_empty_sidebar_space_leaves_keyboard_focus_on_the_page(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let (browser, tab) = focused_page(cx);
     press(&browser, cx, "sidebar-empty", 12.0, MouseButton::Middle);
     frames(&browser, cx, 4);
@@ -83,6 +84,7 @@ fn a_press_on_empty_sidebar_space_leaves_keyboard_focus_on_the_page(cx: &mut Tes
 
 #[gpui::test]
 fn a_press_on_the_selected_row_leaves_keyboard_focus_on_the_page(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let (browser, tab) = focused_page(cx);
     press(&browser, cx, row_selector(&tab), 10.0, MouseButton::Left);
     frames(&browser, cx, 4);
@@ -91,6 +93,7 @@ fn a_press_on_the_selected_row_leaves_keyboard_focus_on_the_page(cx: &mut TestAp
 
 #[gpui::test]
 fn the_selected_row_or_escape_gives_focus_back_to_the_page(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let (browser, tab) = focused_page(cx);
     browser
         .handle
@@ -116,6 +119,7 @@ fn the_selected_row_or_escape_gives_focus_back_to_the_page(cx: &mut TestAppConte
 
 #[gpui::test]
 fn a_double_click_rename_takes_the_typing(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     let tab = browser.new_tab(cx, "https://rename.test/page");
     browser.redraw(cx);
@@ -156,6 +160,7 @@ fn a_double_click_rename_takes_the_typing(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_press_away_from_a_rename_commits_it(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     let tab = browser.new_tab(cx, "https://rename.test/away");
     browser.redraw(cx);
@@ -199,6 +204,7 @@ fn a_press_away_from_a_rename_commits_it(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn clicking_a_profile_dot_keeps_keyboard_focus_on_the_shown_page(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     let home = browser
         .state()
@@ -341,6 +347,7 @@ fn drop_keys(browser: &Browser, cx: &mut TestAppContext) {
 fn profile_commands_and_outside_switches_give_keys_to_the_shown_profiles_page(
     cx: &mut TestAppContext,
 ) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     let home = browser
         .state()

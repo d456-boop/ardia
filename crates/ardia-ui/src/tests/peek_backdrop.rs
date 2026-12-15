@@ -2,7 +2,7 @@ use ardia_engine::{PageHole, Rect};
 use ardia_state::{Action, TabId};
 use gpui::{ForeignWindowShade, TestAppContext, VisualTestContext};
 
-use super::support::Browser;
+use super::support::{Browser, SteppedClock};
 use crate::content::peek_overlay::{SCRIM_DARK, SCRIM_LIGHT};
 use crate::host::UiHost;
 use crate::msg::Msg;
@@ -84,21 +84,19 @@ fn card_bar_is_cut(browser: &Browser, cx: &mut TestAppContext, holes: &[PageHole
 }
 
 fn wait_until_closed(browser: &Browser, cx: &mut TestAppContext, why: &str) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
-    while browser
-        .state()
-        .shown_peek(browser.window.as_str())
-        .is_some()
-    {
-        assert!(std::time::Instant::now() < deadline, "{why}");
-        std::thread::sleep(std::time::Duration::from_millis(8));
-        browser.redraw(cx);
-        cx.run_until_parked();
-    }
+    browser.settle_peek(cx);
+    assert!(
+        browser
+            .state()
+            .shown_peek(browser.window.as_str())
+            .is_none(),
+        "{why}"
+    );
 }
 
 #[gpui::test]
 fn a_peek_shades_the_live_page_behind_it_instead_of_cutting_it_away(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let browser = slotted(cx, true);
     let (source, peek) = open_peek(&browser, cx);
     let page = page_of(&browser, &source);
@@ -132,6 +130,7 @@ fn a_peek_shades_the_live_page_behind_it_instead_of_cutting_it_away(cx: &mut Tes
 
 #[gpui::test]
 fn closing_the_peek_lifts_the_shade_and_gives_the_page_back(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let browser = slotted(cx, true);
     let (source, _) = open_peek(&browser, cx);
     assert!(!shades(&browser, cx).is_empty());
@@ -152,6 +151,7 @@ fn closing_the_peek_lifts_the_shade_and_gives_the_page_back(cx: &mut TestAppCont
 
 #[gpui::test]
 fn a_press_on_the_shaded_page_closes_the_peek(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let browser = slotted(cx, true);
     let (source, _) = open_peek(&browser, cx);
     let page = page_of(&browser, &source);
@@ -173,6 +173,7 @@ fn a_press_on_the_shaded_page_closes_the_peek(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn every_split_pane_behind_the_peek_is_shaded(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let browser = slotted(cx, true);
     let first = browser.active();
     let second = browser.new_tab(cx, "https://second-pane.test/");
@@ -201,6 +202,7 @@ fn every_split_pane_behind_the_peek_is_shaded(cx: &mut TestAppContext) {
 fn a_platform_that_cannot_shade_keeps_the_live_page_instead_of_cutting_it_away(
     cx: &mut TestAppContext,
 ) {
+    let _clock = SteppedClock::start();
     let browser = slotted(cx, false);
     let (source, _) = open_peek(&browser, cx);
     let page = page_of(&browser, &source);
@@ -218,6 +220,7 @@ fn a_platform_that_cannot_shade_keeps_the_live_page_instead_of_cutting_it_away(
 
 #[gpui::test]
 fn pages_drawn_under_the_app_keep_the_scrim_drawn_over_them(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     open_peek(&browser, cx);
     assert!(browser.bounds(cx, "peek-scrim").is_some());

@@ -866,6 +866,7 @@ fn the_address_bar_action_picks_the_sidebar_fields_page_button(cx: &mut TestAppC
 
 #[gpui::test]
 fn the_sidebar_fields_find_searches_the_visible_peek(cx: &mut TestAppContext) {
+    let _clock = super::support::SteppedClock::start();
     let browser = Browser::open(cx);
     browser.act(
         cx,

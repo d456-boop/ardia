@@ -3,7 +3,7 @@ use ardia_state::shortcuts::Shortcut;
 use ardia_state::{Action, TabId};
 use gpui::TestAppContext;
 
-use super::support::{Browser, outlast_page_focus_wait, sleep_frames as frames};
+use super::support::{Browser, SteppedClock, outlast_page_focus_wait, sleep_frames as frames};
 
 const PEEK_URL: &str = "https://peek.example/page";
 
@@ -137,6 +137,7 @@ fn cmd_d_still_duplicates_after_reopening_from_saved_settings(cx: &mut TestAppCo
 
 #[gpui::test]
 fn copy_url_copies_the_peek_from_the_chrome(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     peeked(&browser, cx);
     browser.open_peek_fully(cx);
@@ -146,6 +147,7 @@ fn copy_url_copies_the_peek_from_the_chrome(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn copy_url_copies_the_peek_while_its_page_has_the_keyboard(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     let peek = peeked(&browser, cx);
     browser.host.set_native_views(

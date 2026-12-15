@@ -1481,6 +1481,7 @@ fn tab_context_menu_renames_mutes_and_top_strip_renames(cx: &mut TestAppContext)
 
 #[gpui::test]
 fn site_prompts_sidebar_resize_and_peek_card(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let b = H::open(cx);
     let active = b.active();
     let prompt = SitePrompt::Permission {

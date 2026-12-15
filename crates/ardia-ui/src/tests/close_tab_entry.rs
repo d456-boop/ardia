@@ -100,6 +100,7 @@ fn closing_the_last_tab_counts_the_menu_and_the_keyboard_apart(cx: &mut TestAppC
 
 #[gpui::test]
 fn the_selected_row_pill_counts_each_showing_and_each_press(cx: &mut TestAppContext) {
+    let _clock = super::support::SteppedClock::start();
     let sharing = sharing_on("selected-pill");
     let browser = Browser::open(cx);
     let tabs: Vec<ardia_state::TabId> = (0..40)
@@ -123,7 +124,7 @@ fn the_selected_row_pill_counts_each_showing_and_each_press(cx: &mut TestAppCont
         });
         visual.run_until_parked();
     }
-    std::thread::sleep(std::time::Duration::from_millis(
+    crate::sidebar::motion_clock::advance(std::time::Duration::from_millis(
         crate::sidebar::selected_pill::SETTLE_MS + 50,
     ));
     browser.redraw(cx);

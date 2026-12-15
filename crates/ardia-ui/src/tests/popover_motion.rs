@@ -123,7 +123,7 @@ fn capture(browser: &Browser, cx: &mut TestAppContext, width: f32, start: Instan
 }
 
 fn step(cx: &mut TestAppContext) {
-    std::thread::sleep(FRAME);
+    crate::sidebar::motion_clock::advance(FRAME);
     cx.executor().advance_clock(FRAME);
     cx.run_until_parked();
 }
@@ -152,6 +152,7 @@ fn roll(
 }
 
 pub fn shoot(cx: &mut TestAppContext, case: &GlassCase) -> GlassFilm {
+    let _clock = super::support::SteppedClock::start();
     let browser = Browser::open(cx);
     browser.new_tab(cx, "https://news.example/story");
     browser.redraw(cx);

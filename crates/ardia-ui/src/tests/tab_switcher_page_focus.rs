@@ -2,7 +2,8 @@ use ardia_state::TabId;
 use gpui::TestAppContext;
 
 use super::support::{
-    Browser, outlast_page_focus_wait, page_holds_focus, retry_frames, sleep_frames as frames,
+    Browser, SteppedClock, outlast_page_focus_wait, page_holds_focus, retry_frames,
+    sleep_frames as frames,
 };
 
 fn focused_page(cx: &mut TestAppContext) -> (Browser, TabId) {
@@ -29,9 +30,10 @@ fn focused_page(cx: &mut TestAppContext) -> (Browser, TabId) {
 
 #[gpui::test]
 fn cancelling_the_switcher_gives_the_page_its_keyboard_back(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let (browser, tab) = focused_page(cx);
     browser.keys(cx, "ctrl-tab");
-    std::thread::sleep(
+    crate::sidebar::motion_clock::advance(
         crate::sidebar::tab_switcher::SHOW_AFTER + std::time::Duration::from_millis(20),
     );
     browser.redraw(cx);
@@ -57,6 +59,7 @@ fn cancelling_the_switcher_gives_the_page_its_keyboard_back(cx: &mut TestAppCont
 fn a_page_that_gets_its_view_during_the_switcher_takes_the_keyboard_after_it(
     cx: &mut TestAppContext,
 ) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     browser.new_tab(cx, "https://other.test/");
     let tab = browser.new_tab(cx, "https://focus.test/page");

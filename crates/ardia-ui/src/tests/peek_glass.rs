@@ -5,7 +5,7 @@ use gpui::{
 };
 
 use super::support::MacGlass;
-use super::support::{Browser, FRAME, settle};
+use super::support::{Browser, FRAME, SteppedClock, settle};
 use crate::host::UiHost as _;
 
 #[derive(Debug)]
@@ -94,6 +94,7 @@ fn tiles(browser: &Browser, cx: &mut TestAppContext, panel: &'static str) -> Gla
 fn pinned_tiles_on_the_hover_sidebar_are_the_same_native_glass_as_when_docked(
     cx: &mut TestAppContext,
 ) {
+    let _clock = SteppedClock::start();
     let browser = open(cx, SettingsPatch::new());
     pin_two_tiles(&browser, cx);
     let docked = tiles(&browser, cx, "sidebar");
@@ -186,6 +187,7 @@ fn horizontal(browser: &Browser, cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn the_command_bar_chips_rest_on_the_card_in_every_layout(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     for (minimal, top, keys) in [
         (false, false, "cmd-t"),
         (false, false, "cmd-l"),
@@ -208,6 +210,7 @@ fn the_command_bar_chips_rest_on_the_card_in_every_layout(cx: &mut TestAppContex
 
 #[gpui::test]
 fn the_new_tab_hero_chips_rest_on_its_card(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     for top in [false, true] {
         let browser = open(cx, SettingsPatch::new());
         if top {
@@ -231,6 +234,7 @@ fn the_new_tab_hero_chips_rest_on_its_card(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn command_t_on_a_new_tab_page_draws_one_search_box_with_native_chips(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     for top in [false, true] {
         let label = format!("horizontal {top}");
         let browser = open(cx, SettingsPatch::new());
@@ -350,6 +354,7 @@ fn new_tab_page_reported(browser: &Browser, cx: &mut TestAppContext) {
 fn chip_glass_and_its_shadow_cut_out_follow_the_chip_on_every_frame_of_a_sidebar_toggle(
     cx: &mut TestAppContext,
 ) {
+    let _clock = SteppedClock::start();
     for (minimal, floating, fresh, key) in [
         (true, false, false, true),
         (false, false, false, true),
@@ -379,7 +384,6 @@ fn chip_glass_and_its_shadow_cut_out_follow_the_chip_on_every_frame_of_a_sidebar
         let mut last = None;
         for step in 0..40 {
             crate::sidebar::motion_clock::advance(FRAME);
-            std::thread::sleep(FRAME);
             cx.executor().advance_clock(FRAME);
             cx.run_until_parked();
             let (scale, frame) = drawn_frame(&browser, cx, true);

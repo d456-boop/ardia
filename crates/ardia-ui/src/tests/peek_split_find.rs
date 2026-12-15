@@ -14,7 +14,7 @@ use gpui::{
     WindowHandle, point,
 };
 
-use super::support::{Browser, MacGlass};
+use super::support::{Browser, MacGlass, SteppedClock};
 use crate::content::peek_motion::PeekPhase;
 use crate::content::split_view::{
     DropContext, DropRules, PaneDrop, PaneDropSide, drop_actions, drop_rules, pane_drop_target,
@@ -827,6 +827,7 @@ fn a_find_opened_elsewhere_keeps_its_scroll_in_this_window(cx: &mut TestAppConte
 
 #[gpui::test]
 fn peek_bar_scrim_corners_and_click_origin_work_end_to_end(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let mut h = Harness::open(cx);
     let source = h.active();
     h.open_peek("https://peek.example/page", Some(source.clone()), false);
@@ -1243,6 +1244,7 @@ fn replace_notes_and_little_pinch_thresholds_match_spec() {
 
 #[gpui::test]
 fn peek_pinch_consumes_over_card_and_settles_when_ending_off_card(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let mut h = Harness::open(cx);
     h.open_peek("https://pinch.example", None, false);
     let card = h.bounds("peek-card").expect("card").center();
@@ -1463,6 +1465,7 @@ fn peek_address_shortcut_does_not_leave_an_editor_on_the_source(cx: &mut TestApp
 
 #[gpui::test]
 fn peek_commands_close_promote_zoom_mute_and_find_act_on_the_peek(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let mut h = Harness::open(cx);
     h.open_peek("https://menu.example", None, true);
     h.cmd("openFile");
@@ -1509,7 +1512,7 @@ fn peek_commands_close_promote_zoom_mute_and_find_act_on_the_peek(cx: &mut TestA
             h.cx.run_until_parked();
         }
         h.keys("escape");
-        h.b.settle_peek(h.cx);
+        assert_eq!(h.peek_phase(), PeekPhase::Open);
         assert!(!h.find_of(&peek_tab).open && h.peek_open());
         if over_new_tab {
             assert!(!h.update(|v, w, cx| v.panel.input.read(cx).is_focused(w)));

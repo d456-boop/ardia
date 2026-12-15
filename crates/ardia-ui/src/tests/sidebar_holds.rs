@@ -1,4 +1,4 @@
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use ardia_state::Action;
 use gpui::{Modifiers, TestAppContext, VisualTestContext};
@@ -6,7 +6,7 @@ use gpui::{Modifiers, TestAppContext, VisualTestContext};
 use super::support::Browser;
 use super::usage_sharing::sharing_on;
 use crate::host_data::ExtensionItem;
-use crate::sidebar::{row_look, scroll_hold};
+use crate::sidebar::{motion_clock, row_look, scroll_hold};
 
 fn setting(browser: &Browser, cx: &mut TestAppContext, key: &str, value: &str) {
     browser.act(
@@ -31,6 +31,7 @@ fn point_at(browser: &Browser, cx: &mut TestAppContext, selector: &'static str) 
 
 #[gpui::test]
 fn a_row_entered_while_the_list_scrolls_takes_the_hover_once_it_is_still(cx: &mut TestAppContext) {
+    let _clock = super::support::SteppedClock::start();
     let sharing = sharing_on("scroll-held-hover");
     let browser = Browser::open(cx);
     let tab = browser.new_tab(cx, "https://held.example/");
@@ -38,7 +39,7 @@ fn a_row_entered_while_the_list_scrolls_takes_the_hover_once_it_is_still(cx: &mu
     browser.redraw(cx);
     let row: &'static str = Box::leak(format!("tab-row:{tab}").into_boxed_str());
     let window = browser.window.as_str().to_owned();
-    scroll_hold::note_scrolled(&window, Instant::now());
+    scroll_hold::note_scrolled(&window, motion_clock::now());
     let _ = sharing.taken();
     point_at(&browser, cx, row);
     assert!(
@@ -47,7 +48,7 @@ fn a_row_entered_while_the_list_scrolls_takes_the_hover_once_it_is_still(cx: &mu
     );
     assert_eq!(sharing.take_one("sidebar_scroll_held_hovers"), 1);
     let settle = scroll_hold::ROWS_SETTLE + Duration::from_millis(30);
-    std::thread::sleep(settle);
+    motion_clock::advance(settle);
     cx.executor().advance_clock(settle);
     cx.run_until_parked();
     browser.redraw(cx);
@@ -57,6 +58,7 @@ fn a_row_entered_while_the_list_scrolls_takes_the_hover_once_it_is_still(cx: &mu
     );
     assert_eq!(sharing.take_one("sidebar_scroll_held_hovers"), 0);
     let card = Duration::from_millis(ardia_theme::motion::HOVER_CARD_DELAY_MS + 50);
+    motion_clock::advance(card);
     cx.executor().advance_clock(card);
     cx.run_until_parked();
     browser.redraw(cx);

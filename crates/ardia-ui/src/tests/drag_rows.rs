@@ -191,6 +191,7 @@ fn group_of_tabs(
 fn a_row_let_go_on_the_upper_half_of_the_second_groups_header_lands_between_the_groups(
     cx: &mut TestAppContext,
 ) {
+    let _clock = super::support::SteppedClock::start();
     let (browser, tabs) = with_tabs(cx, 6);
     group_of_tabs(&browser, cx, &tabs[1..3], "One");
     let two = group_of_tabs(&browser, cx, &tabs[3..5], "Two");

@@ -337,6 +337,7 @@ fn the_cast_picker_matches_the_old_one(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn the_cast_picker_uses_the_visible_dialog_owner(cx: &mut TestAppContext) {
+    let _clock = super::support::SteppedClock::start();
     let browser = Browser::open(cx);
     let source = browser.new_tab(cx, "https://source.example/");
     browser.act(

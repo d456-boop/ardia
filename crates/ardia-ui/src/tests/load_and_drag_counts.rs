@@ -169,6 +169,7 @@ fn press(browser: &Browser, cx: &mut TestAppContext, selector: &'static str) {
 
 #[gpui::test]
 fn a_peek_button_pressed_while_the_card_is_pinched_is_counted(cx: &mut TestAppContext) {
+    let _clock = super::support::SteppedClock::start();
     let sharing = sharing_on("peek-mid-gesture");
     let browser = Browser::open(cx);
     open_peek(&browser, cx);

@@ -164,6 +164,7 @@ pub fn away(cx: &mut TestAppContext) -> Vec<Node> {
 }
 
 pub fn peek(cx: &mut TestAppContext) -> Vec<Node> {
+    let _clock = super::support::SteppedClock::start();
     let browser = Browser::open(cx);
     let source = browser.active();
     browser.act(

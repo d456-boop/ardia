@@ -1,16 +1,16 @@
 #![cfg_attr(not(target_os = "macos"), allow(dead_code, unused_imports))]
 
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use gpui::{
     Modifiers, ScrollDelta, ScrollEvent, TestAppContext, TouchPhase, VisualTestContext, point, px,
 };
 
-use super::support::Browser;
+use super::support::{Browser, SteppedClock};
 use super::usage_sharing::sharing_on;
 use crate::UiHost as _;
-use crate::sidebar::tab_switcher;
+use crate::sidebar::{motion_clock, tab_switcher};
 
 fn setting(browser: &Browser, cx: &mut TestAppContext, key: &str, value: &str) {
     browser.act(
@@ -32,7 +32,7 @@ fn tabs(browser: &Browser, cx: &mut TestAppContext, count: usize) -> Vec<ardia_s
 
 fn show(browser: &Browser, cx: &mut TestAppContext) {
     browser.keys(cx, "ctrl-tab");
-    std::thread::sleep(tab_switcher::SHOW_AFTER + Duration::from_millis(20));
+    motion_clock::advance(tab_switcher::SHOW_AFTER + Duration::from_millis(20));
     browser.redraw(cx);
     assert!(
         browser.bounds(cx, "tab-switcher").is_some(),
@@ -49,7 +49,7 @@ fn step_from_snapshot(browser: &Browser) -> tab_switcher::Step {
         &browser.state(),
         browser.window.as_str(),
         false,
-        Instant::now(),
+        motion_clock::now(),
     )
 }
 
@@ -71,6 +71,7 @@ fn picture() -> Arc<gpui::RenderImage> {
 
 #[gpui::test]
 fn the_switcher_ignores_empty_cards_hidden_by_the_command_bar(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     let first = browser.active();
     setting(&browser, cx, "tabSwitcherOrder", "recent");
@@ -127,6 +128,7 @@ fn the_switcher_ignores_empty_cards_hidden_by_the_command_bar(cx: &mut TestAppCo
 
 #[gpui::test]
 fn a_visible_new_tab_page_remains_a_switcher_candidate(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     let first = browser.active();
     setting(&browser, cx, "tabSwitcherOrder", "recent");
@@ -173,6 +175,7 @@ fn nightly3_one_destination_waits_for_control_up_without_showing_a_panel(cx: &mu
 fn restored_tabs_stay_in_both_switcher_orders_but_unloaded_pins_and_hidden_items_do_not(
     cx: &mut TestAppContext,
 ) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     let first = browser.active();
     let restored = browser.new_tab(cx, "https://restored.example/");
@@ -251,6 +254,7 @@ fn wheel(browser: &Browser, cx: &mut TestAppContext, dx: f32, dy: f32) {
 #[gpui::test]
 #[cfg(target_os = "macos")]
 fn the_wheel_scrolls_an_overflowing_row_and_counts_once(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let sharing = sharing_on("switcher-wheel");
     let browser = Browser::open(cx);
     tabs(&browser, cx, 14);
@@ -278,6 +282,7 @@ fn the_wheel_scrolls_an_overflowing_row_and_counts_once(cx: &mut TestAppContext)
 #[gpui::test]
 #[cfg(target_os = "macos")]
 fn a_switcher_that_fits_does_not_scroll(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let sharing = sharing_on("switcher-wheel-fits");
     let browser = Browser::open(cx);
     tabs(&browser, cx, 2);
@@ -291,6 +296,7 @@ fn a_switcher_that_fits_does_not_scroll(cx: &mut TestAppContext) {
 #[gpui::test]
 #[cfg(target_os = "macos")]
 fn the_close_key_closes_the_focused_row_not_the_active_tab(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let sharing = sharing_on("switcher-close-row");
     let browser = Browser::open(cx);
     tabs(&browser, cx, 3);
@@ -341,6 +347,7 @@ fn the_close_key_closes_the_focused_row_not_the_active_tab(cx: &mut TestAppConte
 #[gpui::test]
 #[cfg(target_os = "macos")]
 fn letting_go_of_the_keys_under_a_menu_commits_when_the_menu_closes(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let sharing = sharing_on("switcher-menu-release");
     let browser = Browser::open(cx);
     tabs(&browser, cx, 2);
@@ -384,6 +391,7 @@ fn a_switcher_opened_with_no_keys_held_switches_at_once(cx: &mut TestAppContext)
 #[gpui::test]
 #[cfg(target_os = "macos")]
 fn cards_show_page_pictures_and_count_ones_that_come_late(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let sharing = sharing_on("switcher-pictures");
     let browser = Browser::open(cx);
     let opened = tabs(&browser, cx, 3);
@@ -424,6 +432,7 @@ fn in_atlas(browser: &Browser, cx: &mut TestAppContext, image: &gpui::RenderImag
 #[gpui::test]
 #[cfg(target_os = "macos")]
 fn a_replaced_or_closed_cards_picture_leaves_the_atlas(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     let opened = tabs(&browser, cx, 3);
     let first = picture();
@@ -465,6 +474,7 @@ fn a_replaced_or_closed_cards_picture_leaves_the_atlas(cx: &mut TestAppContext) 
 #[gpui::test]
 #[cfg(target_os = "macos")]
 fn a_picture_retired_after_the_switcher_closes_still_leaves_the_atlas(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     let opened = tabs(&browser, cx, 3);
     let painted = picture();
@@ -489,6 +499,7 @@ fn a_picture_retired_after_the_switcher_closes_still_leaves_the_atlas(cx: &mut T
 #[gpui::test]
 #[cfg(target_os = "macos")]
 fn only_the_shown_cards_and_a_few_beside_them_ask_for_pictures(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     tabs(&browser, cx, 15);
     show(&browser, cx);
@@ -570,6 +581,7 @@ fn reenabling_thumbnails_restarts_the_settle_delay_for_the_same_page(cx: &mut Te
 #[gpui::test]
 #[cfg(target_os = "macos")]
 fn the_arrow_keys_move_the_focus_like_the_old_switcher(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     tabs(&browser, cx, 3);
     show(&browser, cx);
@@ -1132,6 +1144,7 @@ fn close_a_pinned_pane(
 fn closing_a_pinned_pane_from_the_switcher_matches_closing_it_from_the_sidebar(
     cx: &mut TestAppContext,
 ) {
+    let _clock = SteppedClock::start();
     let from_sidebar = close_a_pinned_pane(cx, false);
     let from_switcher = close_a_pinned_pane(cx, true);
     assert_eq!(from_switcher, from_sidebar);
@@ -1179,6 +1192,7 @@ fn side_by_side(parts: &[gpui::Bounds<gpui::Pixels>]) -> bool {
 
 #[gpui::test]
 fn a_split_draws_as_one_switcher_entry_showing_every_pane(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     for (view, entry_kind) in [
         ("thumbnails", "switcher-card"),
         ("compactList", "switcher-row"),

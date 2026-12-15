@@ -342,8 +342,38 @@ test("the wall-clock pattern catches sleeps, elapsed reads and Instant::now", ()
   assert.doesNotMatch("let a = motion_clock::now(); motion_clock::since(a);", wallClock);
 });
 
-test("the tour, onboarding and top-strip motion tests step the motion clock instead of the wall clock", () => {
-  const paths = [`${ui}/onboarding/tour.rs`, `${ui}/tests/tool_tour.rs`, `${ui}/tests/onboarding_swipe.rs`, `${ui}/tests/pinned_folder_minus.rs`, `${ui}/tests/split_pane_replace.rs`, `${ui}/tests/strip_modes.rs`];
+test("the tour and UI motion tests step the motion clock instead of the wall clock", () => {
+  const tests = [
+    "bookmarks_bar",
+    "browser",
+    "close_tab_entry",
+    "glass_material",
+    "group_nesting",
+    "host_data",
+    "load_and_drag_counts",
+    "onboarding_swipe",
+    "page_focus_after_commit",
+    "page_focus_chrome_press",
+    "peek_backdrop",
+    "peek_glass",
+    "pinned_folder_drag",
+    "pinned_folder_minus",
+    "popover_motion",
+    "shortcut_rebinds",
+    "sidebar_holds",
+    "sidebar_page_focus",
+    "sidebar_peek_holds",
+    "sidebar_rows",
+    "sidebar_scrolling",
+    "split_pane_replace",
+    "strip_modes",
+    "switcher_extras",
+    "tab_switcher_page_focus",
+    "tool_tour",
+    "under_pinned_group",
+    "update_button",
+  ];
+  const paths = [`${ui}/onboarding/tour.rs`, ...tests.map((name) => `${ui}/tests/${name}.rs`)];
   const offenders = paths.filter((path) => wallClock.test(withoutComments(read(path))));
   assert.deepEqual(offenders, [], "use motion_clock::step_by_hand and motion_clock::advance so a loaded machine cannot move the card between a click's aim and its press");
 });

@@ -4,7 +4,9 @@ use ardia_state::settings::SettingsPatch;
 use ardia_state::{Action, NewTab, TabId};
 use gpui::{Bounds, Pixels, TestAppContext};
 
-use super::support::{Browser, FRAME, SteppedClock, apply_settings_and_redraw as settings};
+use super::support::{
+    Browser, FRAME, SteppedClock, apply_settings_and_redraw as settings, peeking, send_and_park,
+};
 use crate::UiHost as _;
 use crate::mock::HostCall;
 use crate::onboarding::tour::{self, Rect, Shown};
@@ -140,7 +142,20 @@ fn a_floating_sidebar_leaves_out_the_tabs_stop_even_while_it_peeks(cx: &mut Test
     let (_clock, browser) = open(cx);
     new_tab_page(&browser, cx);
     settings(&browser, cx, SettingsPatch::new().set("autoHideTabs", true));
-    browser.open_peek_fully(cx);
+    if let Some(end) = browser.view(cx, |view| view.dock.ends_at()) {
+        wait(
+            &browser,
+            cx,
+            end.saturating_duration_since(motion_clock::now()) + FRAME,
+        );
+    }
+    assert!(!peeking(&browser));
+    for over in [false, true] {
+        send_and_park(&browser, cx, crate::msg::Msg::EdgeHover(over));
+    }
+    wait(&browser, cx, crate::window::motion::PEEK_IN + FRAME);
+    assert!(peeking(&browser), "the sidebar peeks before the tour");
+    assert!(browser.bounds(cx, "peek-sidebar").is_some());
     assert_eq!(
         take_tour(&browser, cx),
         ["commandBar", "sidebar", "split", "done"]

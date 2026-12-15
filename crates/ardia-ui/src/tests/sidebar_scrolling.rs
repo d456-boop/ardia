@@ -3,11 +3,12 @@ use std::time::Duration;
 use ardia_state::{Action, TabId};
 use gpui::{Modifiers, TestAppContext, VisualTestContext, point, px};
 
-use super::support::{Browser, leak};
+use super::support::{Browser, SteppedClock, leak};
 use crate::sidebar::scroll_edge;
 
 #[gpui::test]
 fn an_overflowing_tab_list_scrolls_by_wheel_and_draws_no_scroll_bar(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     let tabs: Vec<TabId> = (0..40)
         .map(|i| browser.new_tab(cx, &format!("https://long{i}.test/page")))
@@ -252,16 +253,16 @@ fn open_collapsed_group_panel(
         },
     );
     let mut visual = VisualTestContext::from_window(browser.handle.into(), cx);
-    std::thread::sleep(Duration::from_millis(
+    crate::sidebar::motion_clock::advance(Duration::from_millis(
         crate::sidebar::list_motion::SLIDE_MS + 60,
     ));
     visual.update(|window, _| window.refresh());
     visual.run_until_parked();
     let header = browser.bounds(cx, "group-header").expect("the header");
     visual.simulate_mouse_move(header.center(), None, Modifiers::none());
-    visual.executor().advance_clock(Duration::from_millis(
-        ardia_theme::motion::HOVER_CARD_DELAY_MS + 100,
-    ));
+    let hover = Duration::from_millis(ardia_theme::motion::HOVER_CARD_DELAY_MS + 100);
+    crate::sidebar::motion_clock::advance(hover);
+    visual.executor().advance_clock(hover);
     visual.run_until_parked();
     assert!(
         visual.debug_bounds("group-panel").is_some(),
@@ -284,6 +285,7 @@ impl Drop for ScaleReset {
 
 #[gpui::test]
 fn group_panel_at_150_percent_scale_in_400pt_window_reaches_the_last_row(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     use ardia_state::settings::SettingsPatch;
 
     let _reset = ScaleReset;
@@ -338,6 +340,7 @@ fn group_panel_at_150_percent_scale_in_400pt_window_reaches_the_last_row(cx: &mu
 
 #[gpui::test]
 fn scrolling_down_and_back_leaves_new_tab_in_a_list_that_barely_overflows(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     use ardia_state::model::TabPin;
 
     let browser = Browser::open(cx);

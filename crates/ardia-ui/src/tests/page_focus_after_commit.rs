@@ -687,6 +687,7 @@ fn a_window_closed_while_a_menu_retry_waits_for_frames_counts_it_left_to_chrome_
 
 #[gpui::test]
 fn peek_keeps_its_source_page_out_and_refocuses_its_own_page(cx: &mut TestAppContext) {
+    let _clock = super::support::SteppedClock::start();
     let (browser, source) = shown_page(cx);
     browser.act(
         cx,

@@ -15,6 +15,7 @@ use crate::mock::MockUiHost;
 use crate::msg::Msg;
 use crate::settings::SettingsWindowView;
 use crate::settings::subpages::Sheet;
+use crate::sidebar::motion_clock;
 use crate::window::browser_window::{BrowserWindowView, PAGE_FOCUS_RETRY};
 use crate::{
     OpenWindowTarget, UiHost, bind_global_keybindings, open_browser_window, open_settings_window,
@@ -78,18 +79,26 @@ impl MacGlass for VisualTestContext {
 
 pub const FRAME: Duration = Duration::from_micros(16_667);
 
+fn advance_or_sleep(by: Duration) {
+    if motion_clock::stepped() {
+        motion_clock::advance(by);
+    } else {
+        std::thread::sleep(by);
+    }
+}
+
 pub struct SteppedClock;
 
 impl SteppedClock {
     pub fn start() -> SteppedClock {
-        crate::sidebar::motion_clock::step_by_hand();
+        motion_clock::step_by_hand();
         SteppedClock
     }
 }
 
 impl Drop for SteppedClock {
     fn drop(&mut self) {
-        crate::sidebar::motion_clock::run_freely();
+        motion_clock::run_freely();
     }
 }
 
@@ -261,35 +270,33 @@ impl Browser {
     }
 
     pub fn open_peek_fully(&self, cx: &mut TestAppContext) {
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+        assert!(
+            motion_clock::stepped(),
+            "open_peek_fully steps the motion clock; hold a SteppedClock first"
+        );
+        let mut frames = 0;
         while self.view(cx, |view| view.peek_motion.motion().phase())
             != crate::content::peek_motion::PeekPhase::Open
-            && std::time::Instant::now() < deadline
         {
-            std::thread::sleep(std::time::Duration::from_millis(8));
-            self.handle
-                .update(cx, |_, window, _| window.refresh())
-                .expect("open");
-            self.bounds(cx, "peek-overlay");
+            assert!(frames < 120, "the page peek never opened");
+            motion_clock::advance(FRAME);
+            self.redraw(cx);
+            frames += 1;
         }
     }
 
     pub fn settle_rows(&self, cx: &mut TestAppContext) {
         let frame = std::time::Duration::from_millis(16);
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        let deadline = motion_clock::now() + std::time::Duration::from_secs(10);
         let window = self.window.as_str().to_owned();
         let mut last = self.bounds(cx, "new-tab-row");
         let mut still = 0;
         while still < 2 {
             assert!(
-                std::time::Instant::now() < deadline,
+                motion_clock::now() < deadline,
                 "the sidebar rows never came to rest"
             );
-            if crate::sidebar::motion_clock::stepped() {
-                crate::sidebar::motion_clock::advance(frame);
-            } else {
-                std::thread::sleep(frame);
-            }
+            advance_or_sleep(frame);
             self.handle
                 .update(cx, |_, window, _| window.refresh())
                 .expect("open");
@@ -303,33 +310,35 @@ impl Browser {
     }
 
     pub fn strip_moving(&self) -> bool {
-        crate::sidebar::strip_motion::with(&self.window, |m| {
-            m.running(crate::sidebar::motion_clock::now())
-        })
+        crate::sidebar::strip_motion::with(&self.window, |m| m.running(motion_clock::now()))
     }
 
     pub fn settle_strip(&self, cx: &mut TestAppContext) {
         assert!(
-            crate::sidebar::motion_clock::stepped(),
+            motion_clock::stepped(),
             "settle_strip steps the motion clock; hold a SteppedClock first"
         );
         self.redraw(cx);
         let mut frames = 0;
         while self.strip_moving() {
             assert!(frames < 120, "the top strip never came to rest");
-            crate::sidebar::motion_clock::advance(FRAME);
+            motion_clock::advance(FRAME);
             self.redraw(cx);
             frames += 1;
         }
     }
 
     pub fn settle_peek(&self, cx: &mut TestAppContext) {
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
-        while self.bounds(cx, "peek-overlay").is_some() && std::time::Instant::now() < deadline {
-            std::thread::sleep(std::time::Duration::from_millis(8));
-            self.handle
-                .update(cx, |_, window, _| window.refresh())
-                .expect("open");
+        assert!(
+            motion_clock::stepped(),
+            "settle_peek steps the motion clock; hold a SteppedClock first"
+        );
+        let mut frames = 0;
+        while self.bounds(cx, "peek-overlay").is_some() {
+            assert!(frames < 120, "the page peek never closed");
+            motion_clock::advance(FRAME);
+            self.redraw(cx);
+            frames += 1;
         }
     }
 
@@ -422,13 +431,17 @@ pub fn tab_row(browser: &Browser, cx: &mut TestAppContext, tab: &TabId) -> Bound
 }
 
 pub fn creep(visual: &mut VisualTestContext, from: gpui::Point<Pixels>, to: gpui::Point<Pixels>) {
+    assert!(
+        motion_clock::stepped(),
+        "creep steps the motion clock; hold a SteppedClock first"
+    );
     let steps = (f32::from((to.y - from.y).abs()) / 2.0).ceil().max(1.0) as usize;
     for i in 1..=steps {
         let t = i as f32 / steps as f32;
         let at = gpui::point(from.x, from.y + (to.y - from.y) * t);
         visual.simulate_mouse_move(at, gpui::MouseButton::Left, gpui::Modifiers::none());
         visual.run_until_parked();
-        std::thread::sleep(std::time::Duration::from_millis(8));
+        motion_clock::advance(Duration::from_millis(8));
     }
 }
 
@@ -732,7 +745,7 @@ pub fn setting(
 
 pub fn settle(browser: &Browser, cx: &mut TestAppContext) {
     for _ in 0..30 {
-        std::thread::sleep(FRAME);
+        advance_or_sleep(FRAME);
         cx.executor().advance_clock(FRAME);
         cx.run_until_parked();
         browser.redraw(cx);
@@ -757,7 +770,7 @@ pub fn shown(
 
 pub fn sleep_frames(browser: &Browser, cx: &mut TestAppContext, count: usize) {
     for _ in 0..count {
-        std::thread::sleep(FRAME);
+        advance_or_sleep(FRAME);
         cx.executor().advance_clock(FRAME);
         cx.update_window(browser.handle.into(), |_, window, cx| {
             window.simulate_next_frame(cx);
@@ -807,11 +820,7 @@ pub fn rebuilds_per_frame(browser: &Browser, cx: &mut TestAppContext, frames: us
     (0..frames)
         .map(|_| {
             let before = crate::sidebar::tab_row::rows_built();
-            if crate::sidebar::motion_clock::stepped() {
-                crate::sidebar::motion_clock::advance(FRAME);
-            } else {
-                std::thread::sleep(FRAME);
-            }
+            advance_or_sleep(FRAME);
             cx.executor().advance_clock(FRAME);
             cx.update_window(browser.handle.into(), |_, window, cx| {
                 window.simulate_next_frame(cx);
