@@ -37,4 +37,4 @@ jobs:
           pkill yes || true
           echo "passed $pass of 100"
       - name: All ArdiaWebTests
-        run: swift test --skip-build --package-path apps/iphone/ArdiaUI --filter ArdiaWebTests
+        run: swift test --skip-build --package-path apps/iphone/ArdiaUI --filter ArdiaWebTests --skip ScratchTunnelStallTests
