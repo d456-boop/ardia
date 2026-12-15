@@ -1,5 +1,5 @@
 use crate::air_traffic::{AirTrafficConfig, LinkSource, OpenAs, RoutedBy};
-use crate::bookmarks::BookmarkTree;
+use crate::bookmarks::{BookmarkNode, BookmarkTree};
 use crate::closed::{ClearedTabs, ClosedEntry, ClosedLists, ParkedPins};
 use crate::downloads::DownloadList;
 use crate::groups::{self, Groups, TabGroup};
@@ -1100,11 +1100,27 @@ impl BrowserState {
         let history = self.suggestion_history(profile);
         let bookmarks = self.suggestion_bookmarks(profile);
         let redirects = self.suggestion_redirects(profile);
-        SuggestionIndex::build_with_redirects(
+        let mut index = SuggestionIndex::build_with_redirects(
             history.into_iter().flat_map(|h| h.rows()),
             redirects.iter().map(TypedRedirect::row),
             bookmarks.into_iter().flat_map(|b| b.rows()),
-        )
+        );
+        if let (Some(tree), Some(rows)) = (bookmarks, self.keyword_rows()) {
+            for (id, row) in rows {
+                if row["engine"] == tree.engine_profile
+                    && let Some(keyword) = row["keyword"].as_str()
+                    && let Some(BookmarkNode::Url {
+                        url,
+                        title,
+                        favicon,
+                        ..
+                    }) = tree.get(id)
+                {
+                    index.add_bookmark_keyword(keyword, url, title, favicon.as_deref());
+                }
+            }
+        }
+        index
     }
 
     pub fn search_engines(&self) -> Vec<SearchEngine> {

@@ -271,6 +271,7 @@ impl EventSnapshot {
         state.downloads = Arc::clone(&self.downloads);
         if let Some(bookmarks) = &self.bookmarks {
             state.bookmarks = bookmarks.view();
+            state.persisted = Arc::clone(&bookmarks.persisted);
         }
         state
     }

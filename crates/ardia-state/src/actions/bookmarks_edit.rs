@@ -1,5 +1,29 @@
 use super::*;
-use crate::bookmarks::{MAX_BOOKMARK_DEPTH, RemovedBookmarks};
+use crate::bookmarks::{BookmarkNode, MAX_BOOKMARK_DEPTH, RemovedBookmarks};
+use crate::omnibox::site_search::same_shortcut;
+use serde_json::json;
+
+impl BrowserState {
+    pub fn bookmark_keyword(&self, id: &BookmarkId) -> Option<&str> {
+        self.keyword_rows()?.get(id.as_str())?["keyword"].as_str()
+    }
+
+    pub(crate) fn keyword_rows(&self) -> Option<&crate::json::Fields> {
+        self.persisted
+            .extra
+            .get(groups::BOOKMARK_KEYWORDS)?
+            .as_object()
+    }
+
+    pub fn bookmark_with_keyword(&self, engine: &str, keyword: &str) -> Option<&BookmarkNode> {
+        let tree = self.bookmarks.get(engine)?;
+        let keyword = keyword.trim().to_lowercase();
+        self.keyword_rows()?.iter().find_map(|(id, row)| {
+            let node = tree.get(id)?;
+            (row["engine"] == engine && row["keyword"] == keyword).then_some(node)
+        })
+    }
+}
 
 impl Tx<'_> {
     fn bookmark_tree(&self, profile: &ProfileId) -> Option<&BookmarkTree> {
@@ -36,11 +60,19 @@ impl Tx<'_> {
         id: BookmarkId,
         title: Option<String>,
         url: Option<String>,
+        keyword: Option<String>,
+        move_keyword: bool,
     ) -> Result<(), ActionError> {
         self.require_bookmark(&profile, &id)?;
         let folder = self
             .bookmark_tree(&profile)
             .is_some_and(|tree| tree.is_folder(id.as_str()));
+        if let Some(keyword) = keyword {
+            if folder {
+                return Err(ActionError::Invalid("Folders can't have keywords."));
+            }
+            self.set_bookmark_keyword(&profile, &id, keyword.trim().to_lowercase(), move_keyword)?;
+        }
         let tree = self.bookmarks_mut(&profile);
         if let Some(title) = title {
             tree.rename(id.as_str(), &title)?;
@@ -48,6 +80,54 @@ impl Tx<'_> {
         if let Some(url) = url.filter(|_| !folder) {
             tree.set_url(id.as_str(), &url)?;
         }
+        Ok(())
+    }
+
+    fn set_bookmark_keyword(
+        &mut self,
+        profile: &ProfileId,
+        id: &BookmarkId,
+        keyword: String,
+        move_keyword: bool,
+    ) -> Result<(), ActionError> {
+        if !groups::valid_bookmark_keyword(&keyword) {
+            return Err(ActionError::Invalid(
+                "Use one word of at most 1024 bytes for a keyword.",
+            ));
+        }
+        let engines = self.s.search_engines();
+        let sites = &self.s.settings.custom_site_searches;
+        let taken = |other: &str| !keyword.is_empty() && same_shortcut(other, &keyword);
+        if engines.iter().any(|e| taken(&e.keyword)) || sites.iter().any(|s| taken(&s.keyword)) {
+            return Err(ActionError::Invalid(
+                "A search engine or site search already uses that keyword.",
+            ));
+        }
+        let engine = self.s.engine_profile(profile);
+        if !move_keyword
+            && let Some(other) = self.s.bookmark_with_keyword(&engine, &keyword)
+            && other.id() != id
+        {
+            return Err(ActionError::KeywordTaken {
+                id: other.id().clone(),
+                title: other.title().to_owned(),
+            });
+        }
+        let extra = &mut Arc::make_mut(&mut self.s.persisted).extra;
+        let table = extra
+            .entry(groups::BOOKMARK_KEYWORDS)
+            .or_insert_with(|| json!({}));
+        let Some(table) = table.as_object_mut() else {
+            return Err(ActionError::Invalid("Invalid bookmark keyword table."));
+        };
+        table.retain(|_, row| row["engine"] != engine || row["keyword"] != keyword);
+        if keyword.is_empty() {
+            table.remove(id.as_str());
+        } else {
+            let row = json!({ "engine": engine, "keyword": keyword });
+            table.insert(id.to_string(), row);
+        }
+        self.out.changes.note(Topics::BOOKKEEPING, false);
         Ok(())
     }
 
@@ -214,6 +294,37 @@ mod tests {
     }
 
     #[test]
+    fn moving_a_keyword_requires_consent_from_the_caller() {
+        let (store, profile) = store();
+        let first = add(&store, &profile, "first");
+        let second = add(&store, &profile, "second");
+        let set = |id: &BookmarkId, keyword: &str, move_keyword| {
+            store.dispatch(Action::UpdateBookmark {
+                profile: profile.clone(),
+                id: id.clone(),
+                title: None,
+                url: None,
+                keyword: Some(keyword.into()),
+                move_keyword,
+            })
+        };
+        set(&first, " GD ", false).unwrap();
+        assert_eq!(
+            set(&second, "gd", false).unwrap_err(),
+            super::ActionError::KeywordTaken {
+                id: first.clone(),
+                title: "first".into()
+            }
+        );
+        set(&second, "gd", true).unwrap();
+        let state = store.snapshot();
+        assert_eq!(state.bookmark_keyword(&first), None);
+        assert_eq!(state.bookmark_keyword(&second), Some("gd"));
+        set(&second, "", false).unwrap();
+        assert_eq!(store.snapshot().bookmark_keyword(&second), None);
+    }
+
+    #[test]
     fn rename_and_update_change_only_what_they_name() {
         let (store, profile) = store();
         let a = add(&store, &profile, "a");
@@ -227,6 +338,8 @@ mod tests {
             .unwrap();
         store
             .dispatch(Action::UpdateBookmark {
+                keyword: None,
+                move_keyword: false,
                 profile: profile.clone(),
                 id: a.clone(),
                 title: None,
@@ -235,6 +348,8 @@ mod tests {
             .unwrap();
         store
             .dispatch(Action::UpdateBookmark {
+                keyword: None,
+                move_keyword: false,
                 profile: profile.clone(),
                 id: work.clone(),
                 title: Some("Jobs".into()),
@@ -266,6 +381,8 @@ mod tests {
                 title: "x".into(),
             },
             Action::UpdateBookmark {
+                keyword: None,
+                move_keyword: false,
                 profile: profile.clone(),
                 id: missing.clone(),
                 title: Some("x".into()),

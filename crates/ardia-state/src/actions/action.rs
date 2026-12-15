@@ -643,6 +643,8 @@ pub enum Action {
         title: String,
     },
     UpdateBookmark {
+        keyword: Option<String>,
+        move_keyword: bool,
         profile: ProfileId,
         id: BookmarkId,
         title: Option<String>,

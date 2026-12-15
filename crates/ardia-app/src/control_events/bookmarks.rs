@@ -6,6 +6,7 @@ use ardia_state::state::BookmarkMap;
 pub(super) struct Baseline {
     source: std::sync::Weak<BookmarkMap>,
     nodes: Arc<BookmarkMap>,
+    pub(super) persisted: Arc<ardia_state::state::Persisted>,
 }
 
 impl Baseline {
@@ -21,6 +22,7 @@ impl Baseline {
             .collect();
         Arc::new(Self {
             source,
+            persisted: Arc::clone(&state.persisted),
             nodes: Arc::new(nodes),
         })
     }
@@ -91,9 +93,11 @@ pub fn bookmark_changes(prev: &BrowserState, next: &BrowserState) -> Vec<Value> 
             by_profile[slot].1[bucket].push(id.to_owned());
         }
     };
+    let keywords = ardia_state::groups::BOOKMARK_KEYWORDS;
+    let changed = prev.persisted.extra.get(keywords) != next.persisted.extra.get(keywords);
     for (key, tree) in next.bookmarks.iter() {
         let before = prev.bookmarks.get(key);
-        if before.is_some_and(|b| b.shares_nodes(tree)) {
+        if !changed && before.is_some_and(|b| b.shares_nodes(tree)) {
             continue;
         }
         let owners = bookmark_owners(next, key);
@@ -102,7 +106,14 @@ pub fn bookmark_changes(prev: &BrowserState, next: &BrowserState) -> Vec<Value> 
             match before.and_then(|b| b.get(node.id().as_str())) {
                 None if loaded_before => note(&owners, 0, node.id().as_str()),
                 None => {}
-                Some(was) if !same_bookmark(was, node) => note(&owners, 1, node.id().as_str()),
+                Some(was)
+                    if !same_bookmark(was, node)
+                        || (changed
+                            && prev.bookmark_keyword(node.id())
+                                != next.bookmark_keyword(node.id())) =>
+                {
+                    note(&owners, 1, node.id().as_str())
+                }
                 Some(_) => {}
             }
         }

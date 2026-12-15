@@ -102,6 +102,8 @@ pub fn update(
     apply(
         store,
         Action::UpdateBookmark {
+            keyword: None,
+            move_keyword: false,
             profile: profile.clone(),
             id: id.clone(),
             title: Some(title.to_owned()),

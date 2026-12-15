@@ -4276,6 +4276,8 @@ mod tests {
 
     fn update(app: &AppCoordinator, id: &str, title: Option<&str>, url: Option<&str>) {
         app.dispatch_action(Action::UpdateBookmark {
+            keyword: None,
+            move_keyword: false,
             profile: ProfileId::default_profile(),
             id: BookmarkId::new(id),
             title: title.map(Into::into),

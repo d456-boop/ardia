@@ -15,15 +15,17 @@ use crate::ipc::ControlError;
 pub const TREE_MAX_ITEMS: i64 = 5000;
 const TREE_MAX_BYTES: i64 = 1024 * 1024;
 
-struct Budget {
+struct Budget<'a> {
+    state: &'a BrowserState,
     items: i64,
     bytes: i64,
     truncated: bool,
 }
 
-impl Budget {
-    fn unbounded() -> Self {
+impl<'a> Budget<'a> {
+    fn unbounded(state: &'a BrowserState) -> Self {
         Budget {
+            state,
             items: i64::MAX,
             bytes: i64::MAX,
             truncated: false,
@@ -33,7 +35,13 @@ impl Budget {
     fn spend(&mut self, node: &BookmarkNode) -> bool {
         let units = |s: &str| s.encode_utf16().count() as i64 * 3;
         let url = match node {
-            BookmarkNode::Url { url, .. } => units(url),
+            BookmarkNode::Url { url, .. } => {
+                units(url)
+                    + self
+                        .state
+                        .bookmark_keyword(node.id())
+                        .map_or(0, |k| 15 + units(k))
+            }
             BookmarkNode::Folder { .. } => 0,
         };
         self.items -= 1;
@@ -64,7 +72,7 @@ fn find(s: &BrowserState, id: &str) -> Option<Found> {
     })
 }
 
-fn row(tree: &BookmarkTree, node: &BookmarkNode, depth: i64, budget: &mut Budget) -> Value {
+fn row(tree: &BookmarkTree, node: &BookmarkNode, depth: i64, budget: &mut Budget<'_>) -> Value {
     match node {
         BookmarkNode::Url {
             id,
@@ -74,7 +82,11 @@ fn row(tree: &BookmarkTree, node: &BookmarkNode, depth: i64, budget: &mut Budget
             added_at,
             ..
         } => {
-            json!({ "id": id, "kind": "url", "parent": parent_id, "title": title, "addedAt": added_at, "url": url })
+            let mut base = json!({ "id": id, "kind": "url", "parent": parent_id, "title": title, "addedAt": added_at, "url": url });
+            if let Some(keyword) = budget.state.bookmark_keyword(id) {
+                base["keyword"] = json!(keyword);
+            }
+            base
         }
         BookmarkNode::Folder {
             id,
@@ -162,6 +174,7 @@ fn tree(c: &AppCoordinator, _: u64, p: &Value) -> Result<Value, ControlError> {
     let s = now(c);
     let depth = depth_param(p);
     let mut budget = Budget {
+        state: &s,
         items: TREE_MAX_ITEMS,
         bytes: TREE_MAX_BYTES,
         truncated: false,
@@ -272,7 +285,7 @@ fn search(c: &AppCoordinator, _: u64, p: &Value) -> Result<Value, ControlError> 
     let rows = hits
         .into_iter()
         .map(|n| {
-            let mut out = row(&tree, n, 0, &mut Budget::unbounded());
+            let mut out = row(&tree, n, 0, &mut Budget::unbounded(&s));
             out["folderPath"] = json!(folder_path(&tree, n));
             out
         })
@@ -283,7 +296,7 @@ fn search(c: &AppCoordinator, _: u64, p: &Value) -> Result<Value, ControlError> 
 fn get(c: &AppCoordinator, _: u64, p: &Value) -> Result<Value, ControlError> {
     let s = now(c);
     let (found, node) = node_of(&s, p.get("id"))?;
-    Ok(row(&found.tree, &node, 1, &mut Budget::unbounded()))
+    Ok(row(&found.tree, &node, 1, &mut Budget::unbounded(&s)))
 }
 
 fn place_of(s: &BrowserState, p: &Value) -> Result<(ProfileId, Option<BookmarkId>), ControlError> {
@@ -342,7 +355,7 @@ fn added_row(
     let Some((tree, node)) = made else {
         return Err(didnt(format!("the {what} wasn't added.")));
     };
-    Ok(row(&tree, &node, 0, &mut Budget::unbounded()))
+    Ok(row(&tree, &node, 0, &mut Budget::unbounded(&after)))
 }
 
 fn index_param(p: &Value) -> Option<usize> {
@@ -397,8 +410,9 @@ fn update(c: &AppCoordinator, _: u64, p: &Value) -> Result<Value, ControlError> 
     if p.get("url").is_some() && matches!(node, BookmarkNode::Folder { .. }) {
         return Err(bad("A folder has no URL."));
     }
-    if p.get("title").is_none() && p.get("url").is_none() {
-        return Err(bad("bookmarks.update needs title or url."));
+    let keyword = p.get("keyword").and_then(Value::as_str).map(str::to_owned);
+    if p.get("title").is_none() && p.get("url").is_none() && keyword.is_none() {
+        return Err(bad("bookmarks.update needs title, url or keyword."));
     }
     let url = match p.get("url") {
         Some(u) => Some(link_url(Some(u))?),
@@ -414,6 +428,8 @@ fn update(c: &AppCoordinator, _: u64, p: &Value) -> Result<Value, ControlError> 
     act(
         c,
         Action::UpdateBookmark {
+            keyword,
+            move_keyword: p["moveKeyword"] == true,
             profile: found.owner,
             id: node.id().clone(),
             title,
@@ -422,7 +438,7 @@ fn update(c: &AppCoordinator, _: u64, p: &Value) -> Result<Value, ControlError> 
     )?;
     let after = now(c);
     let (found, node) = node_of(&after, Some(&json!(node.id())))?;
-    Ok(row(&found.tree, &node, 0, &mut Budget::unbounded()))
+    Ok(row(&found.tree, &node, 0, &mut Budget::unbounded(&after)))
 }
 
 fn move_(c: &AppCoordinator, _: u64, p: &Value) -> Result<Value, ControlError> {
@@ -493,7 +509,7 @@ fn move_(c: &AppCoordinator, _: u64, p: &Value) -> Result<Value, ControlError> {
     else {
         return Err(didnt("the folder is gone."));
     };
-    Ok(row(&found.tree, &folder, 1, &mut Budget::unbounded()))
+    Ok(row(&found.tree, &folder, 1, &mut Budget::unbounded(&after)))
 }
 
 fn remove(c: &AppCoordinator, _: u64, p: &Value) -> Result<Value, ControlError> {
@@ -565,7 +581,7 @@ pub const METHODS: &[SocketMethod] = &[
                 &[],
             )
         },
-        result: "{items: [{id, kind, parent, title, url?, addedAt, folderPath}], total, nextOffset}",
+        result: "{items: [{id, kind, parent, title, url?, keyword?, addedAt, folderPath}], total, nextOffset}",
         run: Run::Now(search),
         wait: None,
     },
@@ -620,13 +636,15 @@ pub const METHODS: &[SocketMethod] = &[
     SocketMethod {
         name: "bookmarks.update",
         mutates: true,
-        description: "Rename a bookmark or folder, or change a bookmark's URL",
+        description: "Rename a bookmark or folder, or change a bookmark's URL or keyword",
         params: || {
             schema::obj(
                 json!({
                     "id": schema::text("A bookmark id"),
                     "title": schema::text("New title"),
-                    "url": schema::text("New URL")
+                    "url": schema::text("New URL"),
+                    "keyword": schema::text("One word to open this bookmark, or empty to clear"),
+                    "moveKeyword": schema::bool("Take the keyword from another bookmark in this profile")
                 }),
                 &["id"],
             )

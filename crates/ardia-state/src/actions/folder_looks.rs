@@ -4,7 +4,7 @@ use serde_json::{Map, Value};
 
 use super::Tx;
 use super::changes::Topics;
-use crate::groups::{FOLDER_LOOKS, FolderLook, GroupColor};
+use crate::groups::{BOOKMARK_KEYWORDS, FOLDER_LOOKS, FolderLook, GroupColor};
 use crate::ids::BookmarkId;
 use crate::state::BrowserState;
 
@@ -35,8 +35,9 @@ impl BrowserState {
 
     pub fn orphaned_folder_looks(&self, engine: &str) -> Vec<BookmarkId> {
         let tree = self.bookmarks.get(engine);
-        self.folder_look_rows()
+        [FOLDER_LOOKS, BOOKMARK_KEYWORDS]
             .into_iter()
+            .filter_map(|key| self.persisted.extra.get(key)?.as_object())
             .flatten()
             .filter(|(_, row)| row.get("engine").and_then(Value::as_str) == Some(engine))
             .filter(|(folder, _)| tree.is_none_or(|t| t.get(folder).is_none()))
@@ -89,8 +90,14 @@ impl Tx<'_> {
     }
 
     pub(super) fn forget_folder_looks(&mut self, engine: &str, folders: &[BookmarkId]) {
+        for key in [FOLDER_LOOKS, BOOKMARK_KEYWORDS] {
+            self.forget_bookmark_rows(key, engine, folders);
+        }
+    }
+
+    fn forget_bookmark_rows(&mut self, key: &str, engine: &str, folders: &[BookmarkId]) {
         let tree = self.s.bookmarks.get(engine);
-        let Some(Value::Object(table)) = self.s.persisted.extra.get(FOLDER_LOOKS) else {
+        let Some(Value::Object(table)) = self.s.persisted.extra.get(key) else {
             return;
         };
         let doomed: Vec<String> = folders
@@ -109,7 +116,7 @@ impl Tx<'_> {
             return;
         }
         let extra = &mut Arc::make_mut(&mut self.s.persisted).extra;
-        if let Some(Value::Object(table)) = extra.get_mut(FOLDER_LOOKS) {
+        if let Some(Value::Object(table)) = extra.get_mut(key) {
             for folder in &doomed {
                 table.remove(folder);
             }
