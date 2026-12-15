@@ -93,10 +93,7 @@ impl BlockerBook {
         self.view.as_ref()
     }
 
-    fn update_view(&mut self, mut view: ContentBlockerView) -> bool {
-        for command in &self.pending {
-            apply_toggle(&mut view, command);
-        }
+    fn update_view(&mut self, view: ContentBlockerView) -> bool {
         if self.view.as_ref() == Some(&view) {
             return false;
         }
