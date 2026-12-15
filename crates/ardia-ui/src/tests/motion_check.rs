@@ -811,7 +811,16 @@ pub fn no_flicker(film: &Film) -> Vec<Violation> {
         }
     }
     for key in film.uniq(|f| f.lit.iter().map(|l| l.key.clone())) {
-        let alpha = film.map(|f| f.lit(&key).map(|l| l.fill.map_or(0.0, |x| x.alpha)));
+        for f in &film.frames {
+            if let Some(r) = f.row(&key) {
+                eprintln!("PINDBG [{}] n={} key={} y={:?} h={:?} clip_y={:?} clip_bottom={:?} present={} fill={:?}", film.name, f.n, key, r.bounds.origin.y, r.bounds.size.height, r.clip.origin.y, r.clip.bottom(), present(f, &key), f.lit(&key).and_then(|l| l.fill));
+            }
+        }
+        let alpha = film.map(|f| {
+            f.lit(&key)
+                .filter(|_| present(f, &key))
+                .map(|l| l.fill.map_or(0.0, |x| x.alpha))
+        });
         for (n, w) in alpha.windows(3).enumerate() {
             if let [Some(a), Some(b), Some(x)] = *w
                 && b + 0.02 < a
