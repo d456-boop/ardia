@@ -1252,11 +1252,7 @@ pub fn build_suggestions(
     } else {
         search.clone()
     };
-    let partial = exact.is_none()
-        && matches!(first, Suggestion::Page { .. })
-        && matches.clone().any(|(_, row)| row.url() == first.url());
-    let inline_page = inline_page.filter(|_| !partial);
-    out.push(if partial { search.clone() } else { first });
+    out.push(first);
     let preferred_tab = if let Some((url, _)) = inline_page {
         open_tab_at(url)
             .map(|row| (row, SuggestionVia::OpenTab))

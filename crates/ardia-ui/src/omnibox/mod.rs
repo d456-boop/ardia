@@ -58,6 +58,7 @@ struct IndexKey {
     history: Option<Arc<History>>,
     bookmarks: Option<Weak<BookmarkTree>>,
     redirects: Option<Weak<TypedRedirects>>,
+    keywords: Option<serde_json::Value>,
 }
 
 fn same_weak<T>(seen: &Option<Weak<T>>, current: Option<&Arc<T>>) -> bool {
@@ -75,6 +76,7 @@ impl IndexKey {
         history: Option<&Arc<History>>,
         bookmarks: Option<&Arc<BookmarkTree>>,
         redirects: Option<&Arc<TypedRedirects>>,
+        keywords: Option<&serde_json::Value>,
     ) -> Self {
         IndexKey {
             profile,
@@ -82,6 +84,7 @@ impl IndexKey {
             history: history.cloned(),
             bookmarks: bookmarks.map(Arc::downgrade),
             redirects: redirects.map(Arc::downgrade),
+            keywords: keywords.cloned(),
         }
     }
 
@@ -91,11 +94,13 @@ impl IndexKey {
         data_store: &str,
         bookmarks: Option<&Arc<BookmarkTree>>,
         redirects: Option<&Arc<TypedRedirects>>,
+        keywords: Option<&serde_json::Value>,
     ) -> bool {
         self.profile == *profile
             && self.data_store == data_store
             && same_weak(&self.bookmarks, bookmarks)
             && same_weak(&self.redirects, redirects)
+            && self.keywords.as_ref() == keywords
     }
 }
 

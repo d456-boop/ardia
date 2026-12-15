@@ -130,10 +130,15 @@ impl CommandPanel {
         let bookmarks = state.suggestion_bookmarks(&profile);
         let redirects =
             (!state.suggestion_redirects(&profile).is_empty()).then_some(&state.typed_redirects);
+        let keywords = state
+            .persisted
+            .extra
+            .get(ardia_state::groups::BOOKMARK_KEYWORDS);
         let stale = self.index.take_if(|cached| {
-            let same_inputs = cached
-                .key
-                .same_inputs(&profile, &data_store, bookmarks, redirects);
+            let same_inputs =
+                cached
+                    .key
+                    .same_inputs(&profile, &data_store, bookmarks, redirects, keywords);
             if same_inputs
                 && cached.key.history.as_ref().map(Arc::as_ptr) == history.map(Arc::as_ptr)
             {
@@ -146,7 +151,7 @@ impl CommandPanel {
             !same_inputs || !history.is_some_and(|current| cached.refresh_history(current))
         });
         let cache = self.index.get_or_insert_with(|| IndexCache {
-            key: IndexKey::of(profile, data_store, history, bookmarks, redirects),
+            key: IndexKey::of(profile, data_store, history, bookmarks, redirects, keywords),
             data: Arc::default(),
         });
         (cache, stale)
